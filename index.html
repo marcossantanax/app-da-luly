@@ -111,6 +111,15 @@
   .topic{display:inline-block;border:1px solid #3b82f64d;background:#3b82f633;color:#93c5fd;
     font-size:12px;font-weight:800;border-radius:999px;padding:4px 11px;}
   .qtext{font-size:17px;line-height:1.6;font-weight:600;margin:12px 0 4px;}
+  .read-text-btn{margin-top:12px;background:#172554;border-color:#3b82f666;color:#bfdbfe;box-shadow:none;font-size:15px;padding:13px 16px;}
+  .text-group-note{font-size:12px;color:var(--muted);margin:8px 0 0;text-align:center;}
+  .modal-backdrop{position:fixed;inset:0;z-index:50;background:#020617d9;display:flex;align-items:flex-end;justify-content:center;padding:14px;}
+  .modal-card{background:#0f172a;border:1px solid #334155;border-radius:24px;width:100%;max-width:540px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 24px 60px #000c;}
+  .modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 18px 10px;border-bottom:1px solid var(--line);}
+  .modal-head h3{font-size:17px;line-height:1.4;}
+  .modal-body{overflow-y:auto;padding:16px 18px;font-size:16px;line-height:1.75;color:#e2e8f0;white-space:pre-wrap;word-break:break-word;}
+  .modal-foot{padding:12px 18px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));border-top:1px solid var(--line);}
+  @media (min-width:640px){.modal-backdrop{align-items:center;}}
   .opt{width:100%;display:flex;align-items:center;gap:11px;text-align:left;border-radius:16px;
     border:1px solid var(--line);background:var(--card2);color:#e2e8f0;padding:14px;font-size:15px;font-weight:600;margin-top:10px;}
   .opt .letter{width:26px;height:26px;flex:0 0 auto;border-radius:9px;border:1px solid var(--line);background:#0f172a;
@@ -198,9 +207,31 @@
    toque um resumo + link/código (WhatsApp etc.); os pais abrem o link
    ou colam o código no Painel dos Pais e veem o progresso completo
    sem pegar o celular dela. Nada é enviado sozinho: sem conta nem
-   servidor, o envio é sempre um toque dela. */
+   servidor, o envio é sempre um toque dela.
+   PIN sem ditar (28/12/2026): dois segredos separados. (1) O PIN dos
+   pais existe SOMENTE no celular do responsável: criar o PIN exige
+   um código de instalação longo que só ele recebe (no código do app
+   fica só o hash dele), então a Luly não consegue criar PIN no
+   aparelho dela nem abrir painel nenhum lá — no celular dela o
+   painel simplesmente não existe. (2) O código de liberação do dia
+   deriva de um segredo longo e aleatório, gerado no aparelho do
+   responsável e levado ao dela por um link de ativação que ela só
+   toca; esse segredo não é o PIN, não abre painel e não pode ser
+   revertido para o PIN. Nem PIN nem segredo vão no JSON/Gist da
+   atualização remota, que é público para quem tiver o endereço.
+   Texto-base à parte (28/12/2026): questão de interpretação aparece
+   limpa, com botão "Ler o texto" que abre o texto-base para consulta
+   e fecha voltando à questão sem perder a resposta marcada.
+   Questões do mesmo texto compartilham o texto (sem repetir no
+   enunciado nem no JSON publicado) e vêm juntas na missão/revisão. */
 
 var REMOTE_DEFAULT = "https://gist.githubusercontent.com/marcossantanax/5b0e83a1a9e573e3f2c3085d8ff22bab/raw/questoes.json";
+/* SHA-256 do código de instalação do responsável (código longo,
+   entregue só a ele fora do app). Sem esse código, nenhum aparelho
+   novo cria PIN — é o que impede a Luly de se declarar
+   "responsável" no celular dela e criar um PIN conhecido por ela.
+   Hash completo (256 bits), não um hash curto colidível. */
+var SETUP_SHA256 = "8e8e3b9d57650b75b3bde8b9995b863626e7f57dceb83dca9b723e6dc23d9507";
 var LS_KEY = "app-da-luly-independente-v1";
 var SUBJECTS = ["Português","Matemática","Ciências","História","Geografia"];
 var ROTATION = {
@@ -212,22 +243,45 @@ var ROTATION = {
   5:["Matemática"],
   6:["Português","Matemática","Ciências","História","Geografia"]
 };
+/* Textos-base das questões de interpretação: ficam FORA do enunciado,
+   num botão "Ler o texto" ao lado da questão. Questões do mesmo texto
+   compartilham o mesmo id (agrupadas, sem repetir o texto em cada
+   enunciado) e vêm juntas na missão/revisão. */
+var BASE_TEXTS = {
+  "cpmerj2024-disney": {
+    title: "Texto I — E tudo começou com um rato!",
+    body: "As comemorações de 100 anos da Disney\nPor Bernardo Paldes\n\n" +
+      "O ano de 2023 tem um significado especial para a Disney, pois há 100 anos foi oficialmente criada a The Walt Disney Company. Nesta matéria, vamos mostrar tudo sobre as comemorações dos “100 anos de magia” da Disney. Confira!\n\n" +
+      "Em 1923, foi criado o Disney Brothers Cartoon Studio, que hoje é conhecido como The Walt Disney Company, empresa responsável pelos parques que aprendemos a admirar desde 1955. Uma curiosidade a respeito deste início é que é muito comum dizer que tudo começou com um rato, em uma referência ao Mickey Mouse, o primeiro e mais marcante personagem da empresa. No entanto, o que talvez pouca gente saiba é que ele apareceu só em 1928, em um desenho chamado Steamboat Willie.\n\n" +
+      "Os primeiros anos do estúdio foram dedicados à produção de uma série de TV conhecida como Alice Comedies, que introduziu o personagem Oswald, um coelho “sortudo”. Ele deixou de pertencer à Disney por um bom tempo, mas hoje está de novo na empresa. Infelizmente, para quem curte história, o personagem faz raras aparições nos parques e é mais comum encontrá-lo em alguns dos itens de merchandise.\n\n" +
+      "Já o famoso Mickey Mouse é figurinha fácil e basicamente onipresente nos parques pelo mundo. Inclusive, foi graças ao sucesso do personagem que permitiu à Walt Disney de realizar o seu sonho de um filme. Em 1937, foi estreado, então, o primeiro longa da empresa: o clássico Branca de Neve e os Sete Anões.\n\n" +
+      "De lá pra cá, muitas coisas aconteceram, dentre elas mais de 60 filmes animados. Isso sem contar os inúmeros outros filmes feitos para o cinema e TV, que criaram personagens que passamos a adorar na infância e também na vida adulta. [...]"
+  },
+  "cpmerj2024-alice": {
+    title: "Alice e o Gato",
+    body: "— Eu só quero saber qual caminho devo tomar.\n" +
+      "— Isso depende do lugar aonde quer ir.\n" +
+      "— Isso realmente não importa.\n" +
+      "— Então não importa que caminho tomar.\n\n" +
+      "(Diálogo de Alice com o Gato, em Alice no País das Maravilhas.)"
+  }
+};
 /* Banco embutido: 44 questões REAIS da prova do CPMERJ para o 6º ano
    (ano letivo 2024, I e II CPM/ERJ), transcritas da prova oficial e
    conferidas no gabarito definitivo (DRSP, 17/10/2023). Ficaram de
    fora as que dependem de imagem (Q04, Q06, Q08, Q11), a anulada
    (Q24) e a Q02, cujo gabarito foi alterado após recurso.
-   [matéria, tópico, pergunta, alternativas, correta, explicação, fonte] */
+   [matéria, tópico, pergunta, alternativas, correta, explicação, fonte, texto-base?] */
 var SEED = [
-["Português", "Interpretação de texto", "No texto sobre os 100 anos da Disney, lê-se: “é muito comum dizer que tudo começou com um rato, em uma referência ao Mickey Mouse”. No trecho “E tudo começou com um rato!”, o termo destacado refere-se ao", ["Donald", "Pluto", "Pateta", "Mickey"], "Mickey", "O próprio texto explica: o “rato” é o Mickey Mouse, primeiro e mais marcante personagem da Disney.", "CPMERJ 2024 · 6º ano · Q01 · gabarito definitivo"],
-["Português", "Referência textual", "No trecho “…dentre elas mais de 60 filmes animados”, retirado de “De lá pra cá, muitas coisas aconteceram, dentre elas mais de 60 filmes animados”, o termo destacado refere-se a", ["coisas", "filmes", "Disney", "animados"], "coisas", "“Elas” retoma “muitas coisas”: entre as coisas que aconteceram estão os mais de 60 filmes.", "CPMERJ 2024 · 6º ano · Q03 · gabarito definitivo"],
+["Português", "Interpretação de texto", "No trecho “E tudo começou com um rato!”, o termo destacado refere-se ao", ["Donald", "Pluto", "Pateta", "Mickey"], "Mickey", "O próprio texto explica: o “rato” é o Mickey Mouse, primeiro e mais marcante personagem da Disney.", "CPMERJ 2024 · 6º ano · Q01 · gabarito definitivo", "cpmerj2024-disney"],
+["Português", "Referência textual", "Observe o trecho “…dentre elas mais de 60 filmes animados”. O termo destacado (elas) refere-se a", ["coisas", "filmes", "Disney", "animados"], "coisas", "“Elas” retoma “muitas coisas”: entre as coisas que aconteceram estão os mais de 60 filmes.", "CPMERJ 2024 · 6º ano · Q03 · gabarito definitivo", "cpmerj2024-disney"],
 ["Português", "Sílaba tônica", "Quanto à tonicidade, a palavra maçã é classificada como", ["paroxítona", "oxítona", "proparoxítona", "monossílaba"], "oxítona", "Em ma-ÇÃ, a sílaba forte é a última: palavra oxítona.", "CPMERJ 2024 · 6º ano · Q05 · gabarito definitivo"],
 ["Português", "Letras e fonemas", "A palavra agrotóxico possui", ["10 letras e 08 fonemas", "09 letras e 09 fonemas", "10 letras e 11 fonemas", "10 letras e 10 fonemas"], "10 letras e 11 fonemas", "São 10 letras, mas o “x” vale por dois sons (/ks/), totalizando 11 fonemas.", "CPMERJ 2024 · 6º ano · Q07 · gabarito definitivo"],
 ["Português", "Classes gramaticais", "No trecho “Ganhei uma viagem de dois dias pra Disney!”, os termos destacados (uma / dois) são, respectivamente", ["artigo e numeral", "substantivo e numeral", "numeral e numeral", "preposição e numeral"], "numeral e numeral", "“Uma” e “dois” indicam quantidade, por isso o gabarito os classifica como numerais.", "CPMERJ 2024 · 6º ano · Q09 · gabarito definitivo"],
 ["Português", "Conjugação verbal", "Em “Acho que vai levar semanas...”, os verbos destacados (acho / vai / levar) são, respectivamente", ["da 1ª, 2ª e 3ª conjugação", "da 1ª, 2ª e 1ª conjugação", "da 1ª, 3ª e 3ª conjugação", "da 1ª, 3ª e 1ª conjugação"], "da 1ª, 3ª e 1ª conjugação", "Achar e levar terminam em -ar (1ª conjugação); ir termina em -ir (3ª conjugação).", "CPMERJ 2024 · 6º ano · Q10 · gabarito definitivo"],
-["Português", "Conjugação verbal", "No trecho “Eu só quero saber qual caminho devo tomar”, os termos destacados (quero / saber / devo) são", ["todos verbos da 1ª conjugação", "o primeiro e o terceiro são verbos da 1ª conjugação, o segundo é da 2ª conjugação", "todos verbos da 2ª conjugação", "o primeiro e o terceiro são verbos da 3ª conjugação, o segundo é da 1ª conjugação"], "todos verbos da 2ª conjugação", "Querer, saber e dever terminam em -er: todos da 2ª conjugação.", "CPMERJ 2024 · 6º ano · Q12 · gabarito definitivo"],
-["Português", "Advérbios", "Em “Isso realmente não importa”, os termos destacados (realmente / não) são respectivamente", ["advérbio de dúvida e de lugar", "advérbio de intensidade e de modo", "advérbio de afirmação e de negação", "advérbio de tempo e de intensidade"], "advérbio de afirmação e de negação", "“Realmente” afirma e “não” nega.", "CPMERJ 2024 · 6º ano · Q13 · gabarito definitivo"],
-["Português", "Sinônimos", "Em “Então não importa que caminho tomar”, o termo destacado (tomar) pode ser substituído, mantendo o mesmo significado, por", ["engolir", "ingerir", "seguir", "beber"], "seguir", "“Tomar um caminho” significa seguir por ele.", "CPMERJ 2024 · 6º ano · Q14 · gabarito definitivo"],
+["Português", "Conjugação verbal", "No trecho “Eu só quero saber qual caminho devo tomar”, os termos destacados (quero / saber / devo) são", ["todos verbos da 1ª conjugação", "o primeiro e o terceiro são verbos da 1ª conjugação, o segundo é da 2ª conjugação", "todos verbos da 2ª conjugação", "o primeiro e o terceiro são verbos da 3ª conjugação, o segundo é da 1ª conjugação"], "todos verbos da 2ª conjugação", "Querer, saber e dever terminam em -er: todos da 2ª conjugação.", "CPMERJ 2024 · 6º ano · Q12 · gabarito definitivo", "cpmerj2024-alice"],
+["Português", "Advérbios", "Em “Isso realmente não importa”, os termos destacados (realmente / não) são respectivamente", ["advérbio de dúvida e de lugar", "advérbio de intensidade e de modo", "advérbio de afirmação e de negação", "advérbio de tempo e de intensidade"], "advérbio de afirmação e de negação", "“Realmente” afirma e “não” nega.", "CPMERJ 2024 · 6º ano · Q13 · gabarito definitivo", "cpmerj2024-alice"],
+["Português", "Sinônimos", "Em “Então não importa que caminho tomar”, o termo destacado (tomar) pode ser substituído, mantendo o mesmo significado, por", ["engolir", "ingerir", "seguir", "beber"], "seguir", "“Tomar um caminho” significa seguir por ele.", "CPMERJ 2024 · 6º ano · Q14 · gabarito definitivo", "cpmerj2024-alice"],
 ["Matemática", "Geometria", "Qual é a figura geométrica que, além de ser um quadrilátero, possui todos os lados com o mesmo tamanho e todos os seus ângulos iguais?", ["Retângulo.", "Triângulo.", "Círculo.", "Quadrado."], "Quadrado.", "O quadrado tem 4 lados iguais e 4 ângulos retos iguais.", "CPMERJ 2024 · 6º ano · Q15 · gabarito definitivo"],
 ["Matemática", "Números romanos", "O algarismo romano XXIV tem o valor representado no sistema decimal igual a", ["14", "16", "24", "26"], "24", "XX = 20 e IV = 4; 20 + 4 = 24.", "CPMERJ 2024 · 6º ano · Q16 · gabarito definitivo"],
 ["Matemática", "Porcentagem", "Um restaurante cobra taxa de serviço de 8% sobre o valor total da conta. Se o valor registrado na comanda de Glauco foi de R$ 86,40 (já com a taxa), qual seria o valor sem a taxa de serviço?", ["R$ 79,50", "R$ 80,00", "R$ 79,00", "R$ 78,50"], "R$ 80,00", "R$ 80,00 + 8% de 80 (R$ 6,40) = R$ 86,40.", "CPMERJ 2024 · 6º ano · Q17 · gabarito definitivo"],
@@ -263,7 +317,16 @@ var SEED = [
 ["História", "Povos antigos", "Qual povo habitava uma estreita faixa litorânea, próxima ao mar Mediterrâneo, onde hoje estão o Líbano e parte da Síria?", ["Os gregos.", "Os fenícios.", "Os libaneses.", "Os espartanos."], "Os fenícios.", "Os fenícios viviam no litoral onde hoje ficam Líbano e parte da Síria.", "CPMERJ 2024 · 6º ano · Q48 · gabarito definitivo"],
 ["História", "Pré-História", "Qual das alternativas apresenta as principais características do período da Pré-História conhecido como Paleolítico?", ["Os homens faziam artefatos de ferro e construíam suas casas de madeira e argila.", "Os homens praticavam a agricultura e domesticavam animais.", "Os homens habitavam cavernas, viviam da caça de animais e coleta de vegetais, usavam instrumentos feitos com ossos e pedras lascadas.", "Os homens viviam em casas, organizadas em vilas, o poder ficava nas mãos de um chefe."], "Os homens habitavam cavernas, viviam da caça de animais e coleta de vegetais, usavam instrumentos feitos com ossos e pedras lascadas.", "Paleolítico: cavernas, caça e coleta, instrumentos de pedra lascada e osso.", "CPMERJ 2024 · 6º ano · Q49 · gabarito definitivo"],
 ["História", "Grécia e Roma", "Na pólis grega e no Império Romano, o trabalhador escravo esteve na origem das grandes realizações, podendo-se afirmar que", ["os escravos podiam pertencer exclusivamente aos cidadãos e realizavam assembleias que defendiam seus direitos", "a invasão da Macedônia na Grécia e as guerras de expansão romanas determinaram o fim da escravidão", "a fonte principal de abastecimento de escravos, tanto em Roma quanto na Grécia, era o comércio com as tribos africanas", "o sistema de produção era baseado na força de trabalho de prisioneiros de guerra ou populações escravizadas"], "o sistema de produção era baseado na força de trabalho de prisioneiros de guerra ou populações escravizadas", "A produção em Grécia e Roma dependia do trabalho de prisioneiros de guerra e populações escravizadas.", "CPMERJ 2024 · 6º ano · Q50 · gabarito definitivo"],
-].map(function(r,i){return {id:i+1,subject:r[0],topic:r[1],text:r[2],options:r[3],correctOpt:r[4],explanation:r[5],source:r[6]||""};});
+].map(function(r,i){
+  var q={id:i+1,subject:r[0],topic:r[1],text:r[2],options:r[3],correctOpt:r[4],
+    explanation:r[5],source:r[6]||""};
+  if(r[7]&&BASE_TEXTS[r[7]]){
+    q.baseTextId=r[7];
+    q.baseTextTitle=BASE_TEXTS[r[7]].title;
+    q.baseText=BASE_TEXTS[r[7]].body;
+  }
+  return q;
+});
 
 function $(s){return document.querySelector(s);}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
@@ -307,11 +370,12 @@ function newId(){return Date.now().toString(36)+"-"+hashStr(String(Math.random()
 
 function defaultState(){
   return {
-    pinHash:"", deviceSeed:hashStr(String(Date.now())+String(Math.random())),
+    pinHash:"", daySecret:"", activated:false,
+    deviceSeed:hashStr(String(Date.now())+String(Math.random())),
     attempts:[], replies:[], completions:{},
     parentMessage:"Oi, Luly! Faça a missão de hoje com calma, leia cada explicação e, ao terminar, o telefone está liberado. Você consegue! 💙",
     parentMessageAt:"",
-    bank:JSON.parse(JSON.stringify(SEED)), bankVersion:2, bankUpdatedAt:"2026-12-28T12:00:00-03:00",
+    bank:JSON.parse(JSON.stringify(SEED)), bankVersion:3, bankUpdatedAt:"2026-12-28T12:00:00-03:00",
     remoteUrl:REMOTE_DEFAULT, lastSyncAt:"", lastSyncStatus:"",
     reviewCards:[], allowance:[], allowanceDeleted:[], familyGoal:null,
     appLink:"https://marcossantanax.github.io/app-da-luly/", remoteProgress:null,
@@ -326,12 +390,31 @@ function validQuestion(q){
     q.options.every(function(o){return typeof o==="string"&&o.trim();}) &&
     q.options.indexOf(q.correctOpt)>=0;
 }
+function baseTextOf(q){
+  if(!q)return null;
+  var id="",title="",body="";
+  if(q.baseText&&typeof q.baseText==="object"){
+    id=String(q.baseText.id||"");title=String(q.baseText.title||"");
+    body=String(q.baseText.body||"");
+  }else if(typeof q.baseText==="string"&&q.baseText.trim()){
+    body=q.baseText;
+  }
+  id=id||String(q.baseTextId||"");
+  title=title||String(q.baseTextTitle||"");
+  if(!body&&id&&BASE_TEXTS[id]){title=title||BASE_TEXTS[id].title;body=BASE_TEXTS[id].body;}
+  body=body.trim().slice(0,12000);
+  if(!body)return null;
+  return {id:id||("texto-"+hashStr(body)),title:(title||"Texto-base").slice(0,160),body:body};
+}
 function normalizeBank(list){
   if(!Array.isArray(list))return null;
   var out=list.filter(validQuestion).map(function(q,i){
-    return {id:i+1,subject:q.subject.trim(),topic:String(q.topic||"Revisão"),
+    var item={id:i+1,subject:q.subject.trim(),topic:String(q.topic||"Revisão"),
       text:q.text,options:q.options.slice(),correctOpt:q.correctOpt,
       explanation:String(q.explanation||""),source:String(q.source||"")};
+    var bt=baseTextOf(q);
+    if(bt){item.baseTextId=bt.id;item.baseTextTitle=bt.title;item.baseText=bt.body;}
+    return item;
   });
   return out.length?out:null;
 }
@@ -356,6 +439,8 @@ function load(){
          !(Number(merged.familyGoal.targetCents)>0))merged.familyGoal=null;
       merged.remoteProgress=sanitizeSnapshot(merged.remoteProgress);
       if(typeof merged.appLink!=="string")merged.appLink=d.appLink;
+      if(!/^[0-9a-f]{32,128}$/.test(merged.daySecret||""))merged.daySecret="";
+      merged.activated=!!merged.activated||(!!merged.daySecret&&!merged.pinHash);
       /* Troca do banco pelas questões reais do CPMERJ 2024: quem tinha
          o banco antigo embutido (versão 1) recebe o novo; progresso,
          liberações e mesada ficam. Bancos vindos da atualização
@@ -365,6 +450,31 @@ function load(){
         merged.bankVersion=2;
         merged.bankUpdatedAt="2026-12-28T12:00:00-03:00";
         merged.reviewCards=[];
+      }
+      /* Textos-base (versão 3): quem já tinha o banco salvo recebe o
+         botão "Ler o texto" nas questões de interpretação e os
+         enunciados limpos, sem perder progresso, questões próprias
+         nem cartões de revisão (o cartão acompanha o enunciado novo). */
+      if((Number(merged.bankVersion)||1)<3){
+        var bySource={};
+        merged.bank.forEach(function(q){if(q.source)bySource[q.source]=q;});
+        SEED.forEach(function(seedQ){
+          var cur=seedQ.source?bySource[seedQ.source]:null;
+          if(!cur){merged.bank.push(JSON.parse(JSON.stringify(seedQ)));return;}
+          if(cur.text!==seedQ.text){
+            merged.reviewCards.forEach(function(c){
+              if(c.qText===cur.text)c.qText=seedQ.text;
+            });
+            cur.text=seedQ.text;
+          }
+          if(seedQ.baseText){
+            cur.baseTextId=seedQ.baseTextId;
+            cur.baseTextTitle=seedQ.baseTextTitle;
+            cur.baseText=seedQ.baseText;
+          }
+        });
+        merged.bankVersion=3;
+        merged.bankUpdatedAt="2026-12-28T12:00:00-03:00";
       }
       return merged;
     }
@@ -380,7 +490,8 @@ var S=load();
 function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){storageOk=false;}}
 
 var ui={screen:"home",banner:"",notice:"",noticeKind:"ok",
-  quiz:null, admNotice:"", admKind:"ok", unlocked:false,
+  quiz:null, admNotice:"", admKind:"ok", unlocked:false, gateParentSetup:false,
+  confirmRotate:false, textOpen:null,
   confirmClear:false, confirmLegacy:false, confirmReset:false, syncing:false,
   review:null, confirmResetReviews:false, mesadaNotice:"", mesadaKind:"ok", confirmClearRemote:false};
 var pendingLegacy=null; /* banco antigo (sem versão) aguardando decisão dos pais */
@@ -399,17 +510,59 @@ function subjects(){
     return (Number(b.focus)-Number(a.focus))||a.name.localeCompare(b.name,"pt-BR");
   });
 }
+/* Questões do mesmo texto-base vêm juntas: lê uma vez, responde o
+   grupo. A ordem sorteada é preservada dentro e fora do grupo. */
+function groupByBaseText(list,getQ){
+  getQ=getQ||function(x){return x;};
+  var out=[],used={};
+  list.forEach(function(item,i){
+    if(used[i])return;
+    out.push(item);used[i]=true;
+    var id=getQ(item)&&getQ(item).baseTextId;
+    if(!id)return;
+    list.forEach(function(other,j){
+      if(!used[j]&&getQ(other)&&getQ(other).baseTextId===id){
+        out.push(other);used[j]=true;
+      }
+    });
+  });
+  return out;
+}
 function missionPool(){
   var rec=recommended();
   var focus=shuffle(S.bank.filter(function(q){return rec.indexOf(q.subject)>=0;}));
   var rest=shuffle(S.bank.filter(function(q){return rec.indexOf(q.subject)<0;}));
   var n=Math.max(1,Math.min(Number(S.config.count)||10,S.bank.length));
-  return focus.concat(rest).slice(0,n);
+  return groupByBaseText(focus.concat(rest).slice(0,n));
 }
 function todayCompletion(){return S.completions[todayIso()]||null;}
 function liberatedToday(){return !!todayCompletion();}
+function randomSecret(){
+  var hex="";
+  try{
+    var bytes=new Uint8Array(32);
+    window.crypto.getRandomValues(bytes);
+    bytes.forEach(function(b){hex+=("0"+b.toString(16)).slice(-2);});
+  }catch(e){
+    while(hex.length<64)
+      hex+=hashStr(String(Date.now())+String(Math.random())+hex);
+    hex=hex.slice(0,64);
+  }
+  return hex;
+}
+function ensureDaySecret(){
+  if(/^[0-9a-f]{32,128}$/.test(S.daySecret||""))return S.daySecret;
+  S.daySecret=randomSecret();
+  var done=todayCompletion();
+  if(done)done.code=dayCode(todayIso());
+  save();
+  return S.daySecret;
+}
 function dayCode(isoDay){
-  var seed=S.pinHash||("seed:"+S.deviceSeed);
+  /* Só o segredo longo compartilhado gera o código — nunca o PIN.
+     Sem ativação ainda, usa uma semente local (o código não confere
+     com o do responsável até ela tocar no link de ativação). */
+  var seed=S.daySecret||("seed:"+S.deviceSeed);
   var h=parseInt(hashStr(seed+"|liberacao|"+isoDay),16);
   return String(1000+(h%9000));
 }
@@ -660,6 +813,80 @@ function copyText(text,okMsg,isAdm){
   }else fallback();
 }
 
+function verifySetupCode(normalized){
+  if(!window.crypto||!crypto.subtle||!crypto.subtle.digest||!window.TextEncoder)
+    return Promise.resolve(false);
+  return crypto.subtle.digest("SHA-256",
+    new TextEncoder().encode("luly-setup|"+normalized))
+  .then(function(buf){
+    var hex="";
+    new Uint8Array(buf).forEach(function(b){hex+=("0"+b.toString(16)).slice(-2);});
+    return hex===SETUP_SHA256;
+  })
+  .catch(function(){return false;});
+}
+
+/* ---------- ativação no celular dela, sem falar o PIN ---------- */
+function activationLink(){
+  var base=String(S.appLink||"").trim();
+  if(!/^https:\/\//.test(base))return "";
+  if(!/^[0-9a-f]{32,128}$/.test(S.daySecret||""))return "";
+  /* O link leva o segredo longo do código do dia — não o PIN, nem
+     hash do PIN. Com ele não se abre painel nenhum. */
+  return base.split("#")[0]+"#ativar=LULYATIV2."+S.daySecret+"."+
+    hashStr("luly-ativar2|"+S.daySecret);
+}
+function activationMessage(){
+  var link=activationLink();
+  if(!link)return "";
+  return "Oi, Luly! 💙 Esse é o seu aplicativo de estudos novo:\n"+link+
+    "\nToca no link que ele já abre pronto — não precisa de senha nenhuma. "+
+    "Faz a missão do dia e, no final, toca em “Enviar meu progresso para os pais” "+
+    "para mandar para mim. Depois, adiciona à tela inicial para virar um ícone "+
+    "igual a aplicativo. Bons estudos! 📚";
+}
+function copyParentText(text,okMsg){
+  function fallback(){
+    download("link-de-ativacao-da-luly.txt",text,"text/plain;charset=utf-8");
+    admNotice(okMsg+" (baixei um arquivo .txt com ele, porque copiar não funcionou aqui)");
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){admNotice(okMsg);},fallback);
+  }else fallback();
+}
+function handleLocationHash(){
+  var hash=String(window.location.hash||"");
+  var act=hash.match(/ativar=LULYATIV2\.([0-9a-f]{32,128})\.([0-9a-f]{8})/);
+  if(act){
+    if(hashStr("luly-ativar2|"+act[1])===act[2]){
+      S.daySecret=act[1];
+      if(!S.pinHash)S.activated=true;
+      var done=todayCompletion();
+      if(done)done.code=dayCode(todayIso());
+      save();
+      ui.unlocked=false;ui.gateParentSetup=false;
+      ui.screen="home";ui.notice="";
+      ui.banner="✅ App ativado! Agora é só fazer a missão de hoje. 📚";
+    }else{
+      ui.screen="home";
+      ui.banner="⚠️ Esse link de ativação veio incompleto. Peça um link novo para os pais — a missão funciona mesmo assim.";
+    }
+    try{history.replaceState(null,"",window.location.pathname+window.location.search);}catch(e){}
+    render();
+    return;
+  }
+  var m=hash.match(/progresso=(LULY1\.[A-Za-z0-9_-]+\.[0-9a-f]{8})/);
+  if(m){
+    var snap=decodeProgressText(m[1]);
+    if(snap){
+      S.remoteProgress=snap;save();
+      ui.screen="remote";
+      ui.notice="Progresso da Luly recebido pelo link. 👀";
+      render();
+    }
+  }
+}
+
 function notice(msg,kind){ui.notice=msg;ui.noticeKind=kind||"ok";render();}
 function admNotice(msg,kind){ui.admNotice=msg;ui.admKind=kind||"ok";render(true);}
 
@@ -689,8 +916,9 @@ function viewHome(){
   var rec=recommended(), done=todayCompletion(), st=streak();
   var h="";
   if(ui.banner)h+='<div class="banner" role="status">'+esc(ui.banner)+"</div>";
-  if(!S.pinHash)h+='<div class="banner setup" role="status">🛡️ Pais: toquem no escudo aqui em cima para criar o PIN, '+
-    "definir a meta do dia e deixar o código de liberação conferível no aparelho de vocês.</div>";
+  /* Sem PIN neste aparelho: nenhum aviso na tela dela convidando a
+     criar PIN aqui. A missão funciona igual; a ativação chega pelo
+     link que o responsável manda (ver Painel dos Pais). */
   h+='<section class="card center">';
   h+='<div class="bigicon" aria-hidden="true">📚</div>';
   h+="<h2>Preparatório CPMERJ</h2>";
@@ -781,6 +1009,38 @@ function viewSubjects(){
   return h;
 }
 
+function readTextButton(q,list,getQ,unit){
+  var bt=baseTextOf(q);
+  if(!bt)return "";
+  getQ=getQ||function(x){return x;};
+  var positions=[];
+  (list||[]).forEach(function(item,i){
+    var other=getQ(item);
+    if(other&&other.baseTextId===bt.id)positions.push(i+1);
+  });
+  var h='<button type="button" class="btn read-text-btn" data-act="open-text" '+
+    'aria-haspopup="dialog">📖 Ler o texto'+
+    (bt.title?' — '+esc(bt.title.replace(/^Texto [IVX]+ — /,"")):"")+"</button>";
+  if(positions.length>1){
+    h+='<p class="text-group-note">Este mesmo texto vale para '+
+      (unit==="cartão"?"os cartões ":"as questões ")+
+      positions.join(", ").replace(/, ([^,]*)$/," e $1")+
+      " — elas vêm juntas, é só ler uma vez. 💙</p>";
+  }
+  return h;
+}
+function viewTextModal(){
+  if(!ui.textOpen)return "";
+  return '<div class="modal-backdrop" data-act-backdrop="1">'+
+    '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="text-modal-title">'+
+    '<div class="modal-head"><div><p class="tiny" style="margin:0">📖 Texto-base</p>'+
+    '<h3 id="text-modal-title">'+esc(ui.textOpen.title)+"</h3></div>"+
+    '<button type="button" class="back" id="close-text" data-act="close-text" aria-label="Fechar o texto e voltar à questão">✕</button></div>'+
+    '<div class="modal-body">'+esc(ui.textOpen.body)+"</div>"+
+    '<div class="modal-foot"><button type="button" class="btn" data-act="close-text">'+
+    "↩️ Voltar à questão</button></div></div></div>";
+}
+
 function viewQuiz(){
   var q=ui.quiz; if(!q)return viewHome();
   var cur=q.list[q.idx];
@@ -800,6 +1060,7 @@ function viewQuiz(){
   h+='<span class="topic">Tópico: '+esc(cur.topic)+"</span>"+
     (cur.source?' <span class="topic" style="border-color:#f59e0b55;background:#f59e0b26;color:#fcd34d">📄 '+esc(cur.source)+"</span>":"");
   h+='<p class="qtext">'+esc(cur.text)+"</p>";
+  h+=readTextButton(cur,q.list,null,"questão");
   cur.shuffled.forEach(function(opt,i){
     var cls="opt";
     if(q.picked!==null){
@@ -818,7 +1079,7 @@ function viewQuiz(){
     h+='<div class="stack"><button type="button" class="btn" data-act="next">'+
       (q.idx+1<q.list.length?"Próxima Questão ➔":"Ver Resultado 🏁")+"</button></div>";
   }
-  h+="</section>";
+  h+="</section>"+viewTextModal();
   return h;
 }
 
@@ -976,6 +1237,7 @@ function viewReview(){
        '<span class="topic">Tópico: '+esc(q2.topic)+"</span>"+
        (q2.source?' <span class="topic" style="border-color:#f59e0b55;background:#f59e0b26;color:#fcd34d">📄 '+esc(q2.source)+"</span>":"");
     h+='<p class="qtext">'+esc(q2.text)+"</p>";
+    h+=readTextButton(q2,r.queue,function(item){return item.question;},"cartão");
     cur.shuffled.forEach(function(opt,i){
       var cls="opt";
       if(r.picked!==null){
@@ -999,7 +1261,7 @@ function viewReview(){
         (r.idx+1<r.queue.length?"Próximo Cartão ➔":"Terminar Revisão 🏁")+"</button></div>";
     }
   }
-  h+="</section>";
+  h+="</section>"+viewTextModal();
   return h;
 }
 
@@ -1274,21 +1536,66 @@ function viewGate(){
   var h='<section class="card center"><div class="bigicon" aria-hidden="true" '+
     'style="background:#f59e0b33;border-color:#f59e0b4d">🔒</div>';
   h+="<h2>Área dos Pais</h2>";
+  if(creating&&S.activated){
+    /* Aparelho dela, já ativado pelo link: aqui não há PIN, não há
+       criação de PIN e não há painel para abrir. O painel vive só
+       no celular do responsável. */
+    h+='<p class="small muted">O Painel dos Pais fica <b>no celular do responsável</b> — '+
+      "neste aparelho ele não existe, e a Luly não precisa de PIN nenhum para estudar. 📚</p>"+
+      '<p class="small muted">Terminou a missão? Toque em “Enviar meu progresso para os pais” '+
+      "que eles conferem de longe.</p>";
+    if(ui.notice)h+='<p class="notice '+ui.noticeKind+'" role="alert">'+esc(ui.notice)+"</p>";
+    h+='<div class="stack">'+
+      '<button type="button" class="btn amber" data-act="go-home">📚 Voltar à missão</button>'+
+      "</div></section>";
+    return h;
+  }
+  if(creating&&!ui.gateParentSetup){
+    /* Aparelho novo, ainda não ativado: quem está com o celular na
+       mão não cria PIN por autodeclaração. A missão funciona sem
+       PIN; a ativação chega pelo link do responsável, e criar PIN
+       exige o código de instalação que só ele recebeu. */
+    h+='<p class="small muted">Este aparelho ainda não foi ativado pelos pais — e está tudo bem: '+
+      "<b>a Luly não precisa de PIN nenhum</b> para estudar. É só voltar e fazer a missão do dia. 📚</p>"+
+      '<p class="small muted">O PIN dos pais <b>nunca é ditado nem criado no celular dela</b>: '+
+      "ele existe só no celular do responsável. A ativação deste aparelho chega por um link que "+
+      "ela só toca, sem ver nem digitar PIN nenhum.</p>";
+    if(ui.notice)h+='<p class="notice '+ui.noticeKind+'" role="alert">'+esc(ui.notice)+"</p>";
+    h+='<div class="stack">'+
+      '<button type="button" class="btn amber" data-act="go-home">📚 Este é o celular da Luly — voltar à missão</button>'+
+      '<button type="button" class="btn ghost" data-act="gate-parent">🛡️ Sou o responsável e este é o meu celular</button>'+
+      "</div></section>";
+    return h;
+  }
   if(creating){
-    h+='<p class="small muted">Primeira vez aqui: crie um PIN de 4 dígitos que só os pais saibam. '+
-      "Ele protege este painel e gera o código de liberação de cada dia — use o <b>mesmo PIN</b> "+
-      "no aparelho dos pais para conferir o código que a Luly mandar.</p>";
+    h+='<p class="small muted">Para criar o PIN <b>neste aparelho</b> é preciso o <b>código de '+
+      "instalação do responsável</b> — aquele código longo que só você recebeu, fora do app. "+
+      "Sem ele, nenhum aparelho novo cria PIN (é o que impede a Luly de criar um PIN no celular dela). "+
+      "Escolha um PIN de 4 dígitos que só você saiba — nada de data de nascimento dela. Depois, no painel, "+
+      "você copia a <b>mensagem pronta</b> e manda para a Luly: ela só toca no link e o app dela fica "+
+      "ativado, sem ver nem digitar o PIN. <b>Não dite o PIN nem o código de instalação para ela.</b></p>";
   }else{
     h+='<p class="small muted">Digite o PIN dos pais para abrir o painel.</p>';
   }
-  h+='<form id="pin-form" style="margin-top:16px;text-align:left">'+
-    '<div class="field"><label for="pin">'+(creating?"Novo PIN (4 dígitos)":"PIN")+"</label>"+
+  h+='<form id="pin-form" style="margin-top:16px;text-align:left">';
+  if(creating){
+    h+='<div class="field"><label for="setup-code">Código de instalação do responsável</label>'+
+      '<input type="text" id="setup-code" autocomplete="off" autocapitalize="characters" '+
+      'placeholder="XXXX-XXXX-XXXX" aria-label="Código de instalação do responsável" '+
+      'style="text-align:center;font-weight:900;letter-spacing:.15em;text-transform:uppercase" /></div>';
+  }
+  h+='<div class="field"><label for="pin">'+(creating?"Novo PIN (4 dígitos)":"PIN")+"</label>"+
     '<input type="password" id="pin" class="pin-input" inputmode="numeric" autocomplete="off" '+
     'maxlength="4" pattern="[0-9]*" aria-label="PIN dos pais" /></div>';
   if(creating){
     h+='<div class="field"><label for="pin2">Repita o PIN</label>'+
       '<input type="password" id="pin2" class="pin-input" inputmode="numeric" autocomplete="off" '+
-      'maxlength="4" pattern="[0-9]*" aria-label="Repita o PIN" /></div>';
+      'maxlength="4" pattern="[0-9]*" aria-label="Repita o PIN" /></div>'+
+      '<label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:13px;'+
+      'line-height:1.5;color:#cbd5e1;cursor:pointer">'+
+      '<input type="checkbox" id="pin-confirm" aria-label="Confirmo que este é o meu celular, não o da Luly" '+
+      'style="width:22px;height:22px;flex:0 0 auto;accent-color:#f59e0b;margin-top:1px" />'+
+      "<span>Confirmo: este é o <b>meu</b> celular, não o da Luly, e não vou falar o PIN para ela.</span></label>";
   }
   if(ui.notice)h+='<p class="notice '+ui.noticeKind+'" role="alert">'+esc(ui.notice)+"</p>";
   h+='<div class="stack"><button type="submit" class="btn amber">'+
@@ -1299,6 +1606,7 @@ function viewGate(){
 }
 
 function viewAdm(){
+  ensureDaySecret();
   var avg=avgPct(), bs=bySubject(), done=todayCompletion();
   var h='<section class="card tight adm-scroll"><div class="head">'+
     "<h3>🛡️ Painel dos Pais</h3>"+
@@ -1324,8 +1632,8 @@ function viewAdm(){
   }else{
     h+="<p>Hoje a missão ainda não foi concluída neste aparelho. Código esperado de hoje: "+
       '<b style="color:var(--green);font-size:17px;letter-spacing:.2em">'+esc(dayCode(todayIso()))+"</b>"+
-      " — é este código que a Luly deve mostrar/mandar ao terminar. Se o PIN for o mesmo nos dois aparelhos, "+
-      "o código confere.</p>";
+      " — é este código que a Luly deve mostrar/mandar ao terminar. Depois que ela tocar no link de "+
+      "ativação abaixo, o código do aparelho dela confere com este, sem ela saber o PIN.</p>";
   }
   h+="<p>⚠️ Um arquivo sozinho <b>não bloqueia os outros aplicativos</b> do celular dela. A trava de verdade é o "+
     "<b>Family Link</b>: deixe o tempo de uso/bônus na sua mão e libere somente depois de conferir o código do dia. "+
@@ -1351,6 +1659,39 @@ function viewAdm(){
     '<div class="stack"><button type="submit" class="btn ghost">Salvar meta neste aparelho</button></div>'+
     "<p>Para mudar a meta <b>à distância</b>, salve aqui na sua cópia e publique o JSON na seção de atualização remota abaixo.</p></form>";
   h+="</div>";
+
+  /* ativação no celular dela sem falar o PIN */
+  var actLink=activationLink();
+  h+='<div class="panel" style="border-color:#f59e0b55"><h4>🔗 Ativar no celular da Luly — sem falar o PIN</h4>'+
+    "<p>Você está certo: <b>se ela souber o PIN, a trava perde o sentido</b>. Por isso são dois segredos "+
+    "separados: o <b>PIN fica só aqui</b>, no seu celular (no aparelho dela nem existe painel para abrir), "+
+    "e o link abaixo leva um <b>segredo longo e aleatório</b> que só serve para gerar o código de liberação "+
+    "do dia — ele não é o PIN, não abre painel e não pode ser revertido para o PIN.</p>"+
+    "<ol>"+
+    "<li>Copie a <b>mensagem pronta</b> abaixo e mande para ela no WhatsApp.</li>"+
+    "<li>Ela toca no link: o app ativa sozinho e já abre na missão. Ela <b>não digita nem vê PIN nenhum</b>.</li>"+
+    "<li>Depois da missão, ela toca em “Enviar meu progresso para os pais” e você confere o código do dia de longe.</li>"+
+    "</ol>";
+  if(actLink){
+    h+='<div class="share-text" style="font-size:12px">'+esc(actLink)+"</div>"+
+      '<div class="stack">'+
+      '<button type="button" class="btn amber" data-act="copy-activation-message">📋 Copiar mensagem pronta para o WhatsApp dela</button>'+
+      '<div class="row"><button type="button" class="btn ghost" data-act="share-activation" style="flex:1">📲 Enviar mensagem</button>'+
+      '<button type="button" class="btn ghost" data-act="copy-activation-link" style="flex:1">Copiar só o link</button></div>'+
+      (ui.confirmRotate
+        ?'<div class="row"><button type="button" class="btn ghost" data-act="rotate-secret-cancel" style="flex:1">Cancelar</button>'+
+         '<button type="button" class="btn rose" data-act="rotate-secret" style="flex:1">Gerar segredo novo mesmo</button></div>'
+        :'<button type="button" class="btn rose" data-act="rotate-secret-ask">🔁 Gerar segredo novo (invalida o link anterior)</button>')+
+      "</div>";
+  }else{
+    h+='<p class="notice warn">Para montar o link, o endereço do app dela precisa estar salvo na seção '+
+      "“Progresso de longe” abaixo (campo “Link do app dela”).</p>";
+  }
+  h+="<p>Mande esse link <b>só para ela</b>, na conversa de vocês — não publique em grupo nem em rede social: "+
+    "quem tiver o link consegue gerar o código do dia. Se o link vazar, gere um segredo novo acima e mande o "+
+    "link novo para ela tocar <b>antes da missão</b>. Trocar o PIN, por outro lado, é só aqui no seu aparelho: "+
+    "ela não precisa fazer nada e o código do dia não muda. Nem PIN nem segredo vão no JSON/Gist da "+
+    "atualização remota.</p></div>";
 
   h+=remoteAdmPanel();
 
@@ -1515,16 +1856,23 @@ function viewAdm(){
   });
   h+='<div class="field"><label for="nq-source">Fonte (se for de prova anterior)</label>'+
     '<input type="text" id="nq-source" maxlength="120" placeholder="Ex: CPMERJ 2025 · 6º ano · Q15 · gabarito definitivo" /></div>'+
+    '<div class="field"><label for="nq-base-title">📖 Texto-base — título (só interpretação; opcional)</label>'+
+    '<input type="text" id="nq-base-title" maxlength="160" placeholder="Ex: Texto I — Título do texto" /></div>'+
+    '<div class="field"><label for="nq-base">📖 Texto-base (abre no botão “Ler o texto”, fora do enunciado)</label>'+
+    '<textarea id="nq-base" rows="5" maxlength="12000" aria-label="Texto-base da nova questão" '+
+    'placeholder="Cole aqui o texto que ela consulta no botão. Para agrupar questões do mesmo texto, use exatamente o mesmo título e o mesmo texto."></textarea></div>'+
     '<div class="field"><label for="nq-expl">Explicação (aparece depois da resposta)</label>'+
     '<textarea id="nq-expl" rows="2" maxlength="400" aria-label="Explicação da nova questão"></textarea></div>'+
     '<div class="stack"><button type="submit" class="btn green">Adicionar ao banco</button></div>'+
-    "<p>Marque a bolinha da alternativa correta. Para a questão chegar no celular dela, publique o JSON depois.</p></form>";
+    "<p>Marque a bolinha da alternativa correta. Questões com o mesmo texto-base vêm juntas e ela lê uma vez só. "+
+    "Para a questão chegar no celular dela, publique o JSON depois.</p></form>";
 
   /* banco */
   h+='<details class="panel"><summary>🗂️ Questões no banco ('+S.bank.length+")</summary>";
   S.bank.forEach(function(q){
     h+='<div class="qlist"><p style="margin:0;color:#cbd5e1"><b>'+esc(q.subject)+"</b> · "+
       esc(q.topic)+" — "+esc(q.text)+
+      (q.baseText?'<br><span class="tiny">📖 '+esc(q.baseTextTitle||"Texto-base")+"</span>":"")+
       (q.source?'<br><span class="tiny">📄 '+esc(q.source)+"</span>":"")+"</p>"+
       '<button type="button" class="del" data-act="del-q" data-id="'+q.id+'" '+
       'aria-label="Apagar questão: '+esc(q.text)+'">🗑️</button></div>';
@@ -1533,9 +1881,11 @@ function viewAdm(){
 
   /* pin / perigo */
   h+='<form class="panel" id="pin-change-form"><h4>🔑 Trocar o PIN dos pais</h4>'+
-    '<div class="field"><label for="pin-new">Novo PIN (4 dígitos) — troque nos dois aparelhos</label>'+
+    '<div class="field"><label for="pin-new">Novo PIN (4 dígitos) — só aqui no seu celular</label>'+
     '<input type="password" id="pin-new" class="pin-input" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="off" aria-label="Novo PIN dos pais" /></div>'+
-    '<div class="stack"><button type="submit" class="btn ghost">Trocar PIN</button></div></form>';
+    '<div class="stack"><button type="submit" class="btn ghost">Trocar PIN</button></div>'+
+    "<p>O PIN existe <b>só neste aparelho</b>: trocar aqui não muda nada no celular da Luly, ela não "+
+    "precisa tocar em link nenhum e o código de liberação do dia continua o mesmo.</p></form>";
 
   h+='<div class="panel"><h4>🧹 Histórico</h4><div class="stack">';
   if(ui.confirmClear){
@@ -1561,14 +1911,14 @@ function viewAdm(){
 /* ---------- ações ---------- */
 function startQuiz(mode,subject){
   var pool=mode==="mission"?missionPool()
-    :shuffle(S.bank.filter(function(q){return q.subject===subject;}));
+    :groupByBaseText(shuffle(S.bank.filter(function(q){return q.subject===subject;})));
   if(!pool.length){notice("Nenhuma questão nesta matéria ainda.","err");return;}
   ui.quiz={mode:mode,subject:subject||"Missão de hoje",idx:0,score:0,picked:null,
     confirmQuit:false,startedAt:Date.now(),breakdown:{},answers:[],
     list:pool.map(function(q){
       var c=Object.assign({},q);c.shuffled=shuffle(q.options);return c;
     })};
-  ui.notice="";ui.screen="quiz";render();
+  ui.notice="";ui.textOpen=null;ui.screen="quiz";render();
 }
 function finishQuiz(){
   var q=ui.quiz;
@@ -1609,11 +1959,19 @@ function downloadApp(){
   admNotice("Arquivo baixado: abra app-da-luly.html no celular dela e salve na tela inicial.");
 }
 function publishPayload(){
-  var grouped={};
+  var grouped={},texts={};
   S.bank.forEach(function(q){
     if(!grouped[q.subject])grouped[q.subject]=[];
-    grouped[q.subject].push({topic:q.topic,text:q.text,options:q.options,
-      correctOpt:q.correctOpt,explanation:q.explanation,source:q.source||""});
+    var item={topic:q.topic,text:q.text,options:q.options,
+      correctOpt:q.correctOpt,explanation:q.explanation,source:q.source||""};
+    var bt=baseTextOf(q);
+    if(bt){
+      /* Texto-base vai uma vez só, no dicionário; as questões do
+         mesmo texto só apontam para ele pelo id. */
+      texts[bt.id]={title:bt.title,body:bt.body};
+      item.baseTextId=bt.id;
+    }
+    grouped[q.subject].push(item);
   });
   return {
     version:Math.max((Number(S.bankVersion)||1)+1,Math.floor(Date.now()/1000)),
@@ -1622,6 +1980,7 @@ function publishPayload(){
     dailyGoal:{count:Number(S.config.count)||10,minPct:Number(S.config.minPct)||0},
     allowance:S.allowance, allowanceDeleted:S.allowanceDeleted,
     familyGoal:S.familyGoal,
+    texts:texts,
     questions:grouped
   };
 }
@@ -1630,21 +1989,37 @@ function publishPayload(){
 function parseRemote(data){
   if(!data||typeof data!=="object")return null;
   var grouped=null,version=null;
+  var texts=(data.texts&&typeof data.texts==="object"&&!Array.isArray(data.texts))
+    ?data.texts:{};
+  function withText(q){
+    if(!q||typeof q!=="object")return q;
+    var out=Object.assign({},q);
+    var ref=texts[out.baseTextId];
+    if(ref&&typeof ref==="object"){
+      out.baseTextTitle=out.baseTextTitle||ref.title;
+      out.baseText=out.baseText||ref.body;
+    }
+    return out;
+  }
   if(data.questions&&typeof data.questions==="object"&&!Array.isArray(data.questions)){
     grouped=data.questions;version=Number(data.version)||null;
   }else if(Array.isArray(data.questions)){
-    return {version:Number(data.version)||null,bank:normalizeBank(data.questions),raw:data};
+    return {version:Number(data.version)||null,
+      bank:normalizeBank(data.questions.map(withText)),raw:data};
   }else{
     grouped=data; /* formato antigo: {Matéria:[questões]} */
   }
   var list=[];
   Object.keys(grouped).forEach(function(subject){
+    if(subject==="texts")return;
     var qs=grouped[subject];
     if(!Array.isArray(qs))return;
     qs.forEach(function(q){
+      q=withText(q);
       list.push({subject:subject,topic:q&&q.topic,text:q&&q.text,
         options:q&&q.options,correctOpt:q&&q.correctOpt,explanation:q&&q.explanation,
-        source:q&&q.source});
+        source:q&&q.source,baseTextId:q&&q.baseTextId,
+        baseTextTitle:q&&q.baseTextTitle,baseText:q&&q.baseText});
     });
   });
   return {version:version,bank:normalizeBank(list),raw:data};
@@ -1761,12 +2136,29 @@ function bind(){
     var pin=$("#pin").value.trim();
     if(!/^\d{4}$/.test(pin)){notice("O PIN precisa ter 4 dígitos.","err");return;}
     if(!S.pinHash){
+      if(!ui.gateParentSetup){
+        notice("O PIN só é criado no celular do responsável. Se este é o celular da Luly, volte à missão — ela não precisa de PIN.","err");
+        return;
+      }
+      var setupNorm=String(($("#setup-code")||{}).value||"")
+        .toUpperCase().replace(/[^A-Z0-9]/g,"");
+      var confirmEl=$("#pin-confirm");
+      if(!confirmEl||!confirmEl.checked){
+        notice("Confirme que este é o seu celular, não o da Luly, antes de criar o PIN.","err");
+        return;
+      }
       if(pin!==$("#pin2").value.trim()){notice("Os dois PINs não conferem. Tente de novo.","err");return;}
-      S.pinHash=hashStr("luly-pin|"+pin);
-      var done=todayCompletion();
-      if(done){done.code=dayCode(todayIso());}
-      save();ui.unlocked=true;ui.notice="";ui.screen="adm";
-      admNotice("PIN criado. Use o mesmo PIN no aparelho dos pais para conferir o código do dia.");
+      verifySetupCode(setupNorm).then(function(ok){
+        if(!ok){
+          notice("Código de instalação incorreto. Sem ele, este aparelho não cria PIN — se este é o celular da Luly, volte à missão.","err");
+          return;
+        }
+        S.pinHash=hashStr("luly-pin|"+pin);
+        S.activated=false;
+        ensureDaySecret();
+        save();ui.unlocked=true;ui.notice="";ui.gateParentSetup=false;ui.screen="adm";
+        admNotice("PIN criado só neste aparelho. Agora copie a mensagem pronta na seção “Ativar no celular da Luly” e mande para ela — não fale o PIN nem o código de instalação.");
+      });
       return;
     }
     if(hashStr("luly-pin|"+pin)!==S.pinHash){notice("PIN incorreto.","err");return;}
@@ -1805,6 +2197,16 @@ function bind(){
     }
     if(new Set(opts).size!==opts.length){
       admNotice("As alternativas precisam ser diferentes entre si.","err");return;
+    }
+    var baseBody=($("#nq-base")?$("#nq-base").value.trim():"");
+    var baseTitle=($("#nq-base-title")?$("#nq-base-title").value.trim():"");
+    if(baseBody){
+      /* Mesmo título + mesmo texto = mesmo grupo de questões. */
+      q.baseTextId="texto-"+hashStr(baseTitle+"|"+baseBody);
+      q.baseTextTitle=baseTitle||"Texto-base";
+      q.baseText=baseBody;
+    }else if(baseTitle){
+      admNotice("Você deu título ao texto-base, mas o texto ficou vazio. Cole o texto ou apague o título.","err");return;
     }
     q.id=S.bank.reduce(function(m,x){return Math.max(m,x.id||0);},0)+1;
     S.bank.push(q);save();
@@ -1919,26 +2321,90 @@ function bind(){
     var pin=$("#pin-new").value.trim();
     if(!/^\d{4}$/.test(pin)){admNotice("O novo PIN precisa ter 4 dígitos.","err");return;}
     S.pinHash=hashStr("luly-pin|"+pin);
-    var done=todayCompletion();if(done)done.code=dayCode(todayIso());
-    save();admNotice("PIN trocado neste aparelho. Troque também no outro aparelho, senão o código do dia não confere.");
+    save();admNotice("PIN trocado só neste aparelho. No celular da Luly nada muda e o código do dia continua o mesmo — ela não precisa fazer nada.");
   });
 }
 
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"&&ui.textOpen){
+    ui.textOpen=null;render(true);
+    var openEl2=document.querySelector('[data-act="open-text"]');
+    if(openEl2)openEl2.focus();
+  }
+});
 document.addEventListener("click",function(e){
+  if(ui.textOpen&&e.target.getAttribute&&e.target.getAttribute("data-act-backdrop")){
+    ui.textOpen=null;render(true);
+    return;
+  }
   var el=e.target.closest("[data-act]");
   if(el){
     var act=el.getAttribute("data-act");
-    if(act==="go-home"){ui.screen="home";ui.notice="";render();}
+    if(act==="go-home"){ui.screen="home";ui.notice="";ui.gateParentSetup=false;ui.textOpen=null;render();}
+    else if(act==="open-text"){
+      var curQ=null;
+      if(ui.screen==="quiz"&&ui.quiz)curQ=ui.quiz.list[ui.quiz.idx];
+      else if(ui.screen==="review"&&ui.review&&ui.review.queue[ui.review.idx])
+        curQ=ui.review.queue[ui.review.idx].question;
+      var btOpen=baseTextOf(curQ);
+      if(btOpen){
+        ui.textOpen=btOpen;render(true);
+        var closeEl=$("#close-text");if(closeEl)closeEl.focus();
+      }
+    }
+    else if(act==="close-text"){
+      ui.textOpen=null;render(true);
+      var openEl=document.querySelector('[data-act="open-text"]');
+      if(openEl)openEl.focus();
+    }
+    else if(act==="gate-parent"){
+      ui.gateParentSetup=true;ui.notice="";render();
+      var setupEl=$("#setup-code");if(setupEl)setupEl.focus();
+    }
+    else if(act==="copy-activation-message"){
+      var msg=activationMessage();
+      if(!msg)admNotice("Salve primeiro o link do app dela na seção “Progresso de longe”.","err");
+      else copyParentText(msg,"Mensagem pronta copiada! Cole na conversa da Luly no WhatsApp — ela só toca no link, sem PIN nenhum. 📋");
+    }
+    else if(act==="copy-activation-link"){
+      var lk=activationLink();
+      if(!lk)admNotice("Salve primeiro o link do app dela na seção “Progresso de longe”.","err");
+      else copyParentText(lk,"Link de ativação copiado! Mande só para a Luly — ele não mostra o PIN. 🔗");
+    }
+    else if(act==="share-activation"){
+      var msg2=activationMessage();
+      if(!msg2)admNotice("Salve primeiro o link do app dela na seção “Progresso de longe”.","err");
+      else if(navigator.share){
+        navigator.share({title:"App da Luly",text:msg2}).then(function(){
+          admNotice("Mensagem enviada! Ela só toca no link e o app ativa sozinho, sem PIN. ✅");
+        },function(err){
+          if(err&&err.name==="AbortError")
+            admNotice("Envio cancelado — quando quiser, copie a mensagem pronta e cole no WhatsApp dela.","warn");
+          else copyParentText(msg2,"Não abriu a tela de envio aqui; copiei a mensagem pronta para você colar no WhatsApp dela. 📋");
+        });
+      }else{
+        copyParentText(msg2,"Mensagem pronta copiada! Cole na conversa da Luly no WhatsApp. 📋");
+      }
+    }
+    else if(act==="rotate-secret-ask"){ui.confirmRotate=true;render(true);}
+    else if(act==="rotate-secret-cancel"){ui.confirmRotate=false;render(true);}
+    else if(act==="rotate-secret"){
+      S.daySecret=randomSecret();
+      var doneR=todayCompletion();
+      if(doneR)doneR.code=dayCode(todayIso());
+      ui.confirmRotate=false;save();
+      admNotice("Segredo novo gerado: o link anterior não vale mais. Copie a mensagem pronta acima e mande para a Luly tocar antes da próxima missão, senão o código dela não confere.","warn");
+    }
     else if(act==="go-subjects"){ui.screen="subjects";render();}
     else if(act==="go-progress"){ui.screen="progress";render();}
     else if(act==="go-mesada"){ui.mesadaNotice="";ui.screen="mesada";render();}
     else if(act==="start-review"){
-      var queue=dueCards().map(function(c){
+      var queue=groupByBaseText(dueCards().map(function(c){
         var q=questionByText(c.qText);
         return {qText:c.qText,level:c.level||0,question:q,shuffled:shuffle(q.options)};
-      });
+      }),function(item){return item.question;});
       ui.review={queue:queue,idx:0,picked:null,results:[],done:false};
-      ui.screen="review";render();
+      ui.textOpen=null;ui.screen="review";render();
     }
     else if(act==="pick-review"){
       var rv=ui.review;
@@ -1961,6 +2427,7 @@ document.addEventListener("click",function(e){
     }
     else if(act==="next-review"){
       var rv2=ui.review;
+      ui.textOpen=null;
       if(rv2.idx+1<rv2.queue.length){rv2.idx++;rv2.picked=null;}
       else rv2.done=true;
       render();
@@ -2041,13 +2508,14 @@ document.addEventListener("click",function(e){
     }
     else if(act==="next"){
       var q2=ui.quiz;
+      ui.textOpen=null;
       if(q2.idx+1<q2.list.length){q2.idx++;q2.picked=null;q2.confirmQuit=false;render();}
       else finishQuiz();
     }
     else if(act==="quit-quiz"){
       var q3=ui.quiz;
       if(q3&&!q3.confirmQuit){q3.confirmQuit=true;render();}
-      else{ui.quiz=null;ui.screen="home";render();}
+      else{ui.quiz=null;ui.textOpen=null;ui.screen="home";render();}
     }
     else if(act==="lock"){ui.unlocked=false;ui.screen="home";ui.admNotice="";render();}
     else if(act==="dismiss-notice"){ui.admNotice="";render(true);}
@@ -2112,7 +2580,7 @@ document.addEventListener("click",function(e){
     return;
   }
   if(e.target.closest("#shield")){
-    ui.notice="";
+    ui.notice="";ui.gateParentSetup=false;
     ui.screen=ui.unlocked?"adm":"gate";
     render();
     var pin=$("#pin");if(pin)pin.focus();
@@ -2168,6 +2636,8 @@ document.addEventListener("change",function(e){
          !(Number(merged.familyGoal.targetCents)>0))merged.familyGoal=null;
       merged.remoteProgress=sanitizeSnapshot(merged.remoteProgress);
       if(typeof merged.appLink!=="string")merged.appLink=d.appLink;
+      if(!/^[0-9a-f]{32,128}$/.test(merged.daySecret||""))merged.daySecret="";
+      merged.activated=!!merged.activated||(!!merged.daySecret&&!merged.pinHash);
       S=merged;save();ui.screen="adm";
       admNotice("Backup importado: "+S.attempts.length+" missões e "+S.bank.length+" questões restauradas.");
     }catch(err){
@@ -2177,21 +2647,11 @@ document.addEventListener("change",function(e){
   reader.readAsText(file);
 });
 
-(function(){
-  try{
-    var m=String(window.location.hash||"")
-      .match(/progresso=(LULY1\.[A-Za-z0-9_-]+\.[0-9a-f]{8})/);
-    if(m){
-      var snap=decodeProgressText(m[1]);
-      if(snap){
-        S.remoteProgress=snap;save();
-        ui.screen="remote";
-        ui.notice="Progresso da Luly recebido pelo link. 👀";
-      }
-    }
-  }catch(e){}
-})();
 render();
+try{handleLocationHash();}catch(e){}
+window.addEventListener("hashchange",function(){
+  try{handleLocationHash();}catch(e){}
+});
 syncRemote(false);
 </script>
 </body>
