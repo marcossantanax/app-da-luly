@@ -157,6 +157,9 @@
   .review-note{margin-top:14px;border:1px solid #a78bfa55;background:#7c3aed1f;border-radius:18px;padding:14px;
     font-size:14px;line-height:1.6;font-weight:600;color:#e9d5ff;text-align:left;}
   .adm-scroll{}
+  .share-text{white-space:pre-wrap;text-align:left;border:1px solid var(--line);background:var(--card2);
+    border-radius:18px;padding:14px;font-size:13.5px;line-height:1.65;color:#e2e8f0;margin-top:12px;word-break:break-word;}
+  textarea.codebox{font-size:13px;line-height:1.5;}
   @media (prefers-reduced-motion: reduce){ .progress i{transition:none;} .btn:active{transform:none;} }
 </style>
 </head>
@@ -176,6 +179,7 @@
   <footer>APP DA LULY • PREPARATÓRIO CPMERJ</footer>
 </div>
 <input type="file" id="import-file" accept="application/json,.json" hidden />
+<input type="file" id="progress-file" accept="application/json,.json,text/plain,.txt" hidden />
 <script>
 "use strict";
 /* App da Luly — versão independente (arquivo único).
@@ -189,7 +193,12 @@
    Melhorias da versão Muse (28/12/2026): Revisão Espaçada (questão
    errada volta em 1 dia, depois 3, 7 e 30) e Minha Mesada & os 3
    Potinhos (guardar / diversão / imposto da casa). A atualização
-   remota pelo Gist continua: questões + recado + meta + mesada. */
+   remota pelo Gist continua: questões + recado + meta + mesada.
+   Progresso de longe (28/12/2026): depois da missão, ela envia em um
+   toque um resumo + link/código (WhatsApp etc.); os pais abrem o link
+   ou colam o código no Painel dos Pais e veem o progresso completo
+   sem pegar o celular dela. Nada é enviado sozinho: sem conta nem
+   servidor, o envio é sempre um toque dela. */
 
 var REMOTE_DEFAULT = "https://gist.githubusercontent.com/marcossantanax/5b0e83a1a9e573e3f2c3085d8ff22bab/raw/questoes.json";
 var LS_KEY = "app-da-luly-independente-v1";
@@ -305,6 +314,7 @@ function defaultState(){
     bank:JSON.parse(JSON.stringify(SEED)), bankVersion:2, bankUpdatedAt:"2026-12-28T12:00:00-03:00",
     remoteUrl:REMOTE_DEFAULT, lastSyncAt:"", lastSyncStatus:"",
     reviewCards:[], allowance:[], allowanceDeleted:[], familyGoal:null,
+    appLink:"https://marcossantanax.github.io/app-da-luly/", remoteProgress:null,
     config:{count:10, minPct:0}
   };
 }
@@ -344,6 +354,8 @@ function load(){
       if(!Array.isArray(merged.allowanceDeleted))merged.allowanceDeleted=[];
       if(!merged.familyGoal||typeof merged.familyGoal.title!=="string"||
          !(Number(merged.familyGoal.targetCents)>0))merged.familyGoal=null;
+      merged.remoteProgress=sanitizeSnapshot(merged.remoteProgress);
+      if(typeof merged.appLink!=="string")merged.appLink=d.appLink;
       /* Troca do banco pelas questões reais do CPMERJ 2024: quem tinha
          o banco antigo embutido (versão 1) recebe o novo; progresso,
          liberações e mesada ficam. Bancos vindos da atualização
@@ -370,7 +382,7 @@ function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){sto
 var ui={screen:"home",banner:"",notice:"",noticeKind:"ok",
   quiz:null, admNotice:"", admKind:"ok", unlocked:false,
   confirmClear:false, confirmLegacy:false, confirmReset:false, syncing:false,
-  review:null, confirmResetReviews:false, mesadaNotice:"", mesadaKind:"ok"};
+  review:null, confirmResetReviews:false, mesadaNotice:"", mesadaKind:"ok", confirmClearRemote:false};
 var pendingLegacy=null; /* banco antigo (sem versão) aguardando decisão dos pais */
 
 function recommended(){return ROTATION[new Date().getDay()]||[];}
@@ -454,6 +466,200 @@ function jars(){
   });
   return j;
 }
+
+/* ---------- progresso de longe (enviar / receber) ---------- */
+function clampNum(v,min,max){v=Number(v);if(!isFinite(v))return min;
+  return Math.max(min,Math.min(max,v));}
+function clampInt(v,min,max){return Math.round(clampNum(v,min,max));}
+function weekStats(){
+  var cutoff=Date.now()-7*86400000;
+  var recent=S.attempts.filter(function(a){
+    return new Date(a.createdAt).getTime()>=cutoff;});
+  var dayCut=todayIso(new Date(cutoff));
+  var days=Object.keys(S.completions).filter(function(d){return d>=dayCut;}).length;
+  return {n:recent.length,days:days,
+    avg:recent.length?Math.round(recent.reduce(function(a,b){
+      return a+(Number(b.pct)||0);},0)/recent.length):0};
+}
+function progressSnapshot(){
+  var done=todayCompletion();
+  var days=Object.keys(S.completions).sort().reverse().slice(0,14);
+  return {
+    generatedAt:new Date().toISOString(),
+    today:done?{score:done.score,total:done.total,pct:done.pct,
+      finishedAt:done.finishedAt,code:done.code}:null,
+    streak:streak(),liberatedDays:Object.keys(S.completions).length,
+    attemptsCount:S.attempts.length,avg:avgPct(),week:weekStats(),
+    subjects:bySubject(),
+    attempts:S.attempts.slice(0,14).map(function(a){
+      return {subject:a.subject,score:a.score,total:a.total,pct:a.pct,createdAt:a.createdAt};}),
+    completions:days.map(function(d){var c=S.completions[d];
+      return {day:d,score:c.score,total:c.total,pct:c.pct,finishedAt:c.finishedAt};}),
+    review:{due:dueCards().length,upcoming:upcomingCards().length,
+      mastered:masteredCount(),total:liveCards().length},
+    jars:jars(),
+    reply:S.replies.length?{text:String(S.replies[0].text).slice(0,280),
+      createdAt:S.replies[0].createdAt}:null,
+    bankCount:S.bank.length
+  };
+}
+function sanitizeSnapshot(o){
+  if(!o||typeof o!=="object"||!o.generatedAt)return null;
+  function str(v,n){return String(v==null?"":v).slice(0,n||120);}
+  function arr(v){return Array.isArray(v)?v:[];}
+  var week=(o.week&&typeof o.week==="object")?o.week:{};
+  var review=(o.review&&typeof o.review==="object")?o.review:{};
+  var jarsIn=(o.jars&&typeof o.jars==="object")?o.jars:{};
+  return {
+    generatedAt:str(o.generatedAt,40),
+    today:(o.today&&typeof o.today==="object")?{
+      score:clampInt(o.today.score,0,100),total:clampInt(o.today.total,0,100),
+      pct:clampInt(o.today.pct,0,100),finishedAt:str(o.today.finishedAt,40),
+      code:str(o.today.code,8)}:null,
+    streak:clampInt(o.streak,0,3650),
+    liberatedDays:clampInt(o.liberatedDays,0,3650),
+    attemptsCount:clampInt(o.attemptsCount,0,100000),
+    avg:clampInt(o.avg,0,100),
+    week:{n:clampInt(week.n,0,1000),avg:clampInt(week.avg,0,100),
+      days:clampInt(week.days,0,7)},
+    subjects:arr(o.subjects).slice(0,12).map(function(x){
+      x=(x&&typeof x==="object")?x:{};
+      return {name:str(x.name,40),avg:clampInt(x.avg,0,100),n:clampInt(x.n,0,100000)};
+    }).filter(function(x){return x.name;}),
+    attempts:arr(o.attempts).slice(0,20).map(function(a){
+      a=(a&&typeof a==="object")?a:{};
+      return {subject:str(a.subject,60),score:clampInt(a.score,0,100),
+        total:clampInt(a.total,0,100),pct:clampInt(a.pct,0,100),
+        createdAt:str(a.createdAt,40)};}),
+    completions:arr(o.completions).slice(0,20).map(function(c){
+      c=(c&&typeof c==="object")?c:{};
+      return {day:str(c.day,10),score:clampInt(c.score,0,100),
+        total:clampInt(c.total,0,100),pct:clampInt(c.pct,0,100),
+        finishedAt:str(c.finishedAt,40)};}),
+    review:{due:clampInt(review.due,0,10000),upcoming:clampInt(review.upcoming,0,10000),
+      mastered:clampInt(review.mastered,0,10000),total:clampInt(review.total,0,10000)},
+    jars:{guardar:clampInt(jarsIn.guardar,0,100000000),
+      diversao:clampInt(jarsIn.diversao,0,100000000),
+      fundo:clampInt(jarsIn.fundo,0,100000000)},
+    reply:(o.reply&&typeof o.reply==="object"&&o.reply.text)?{
+      text:str(o.reply.text,280),createdAt:str(o.reply.createdAt,40)}:null,
+    bankCount:clampInt(o.bankCount,0,100000)
+  };
+}
+function b64urlEncode(text){
+  var b64;
+  if(window.TextEncoder){
+    var bytes=new TextEncoder().encode(text),bin="";
+    bytes.forEach(function(b){bin+=String.fromCharCode(b);});
+    b64=btoa(bin);
+  }else{
+    b64=btoa(unescape(encodeURIComponent(text)));
+  }
+  return b64.replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function b64urlDecode(code){
+  var b64=code.replace(/-/g,"+").replace(/_/g,"/");
+  while(b64.length%4)b64+="=";
+  var bin=atob(b64);
+  if(window.TextDecoder){
+    var bytes=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  return decodeURIComponent(escape(bin));
+}
+function snapshotCode(snap){
+  var compact={v:1,a:"luly-progresso",g:snap.generatedAt,
+    t:snap.today?[snap.today.score,snap.today.total,snap.today.pct,
+      snap.today.finishedAt,snap.today.code]:null,
+    st:snap.streak,ld:snap.liberatedDays,n:snap.attemptsCount,avg:snap.avg,
+    w:[snap.week.n,snap.week.avg,snap.week.days],
+    sub:snap.subjects.map(function(x){return [x.name,x.avg,x.n];}),
+    att:snap.attempts.map(function(a){
+      return [a.subject,a.score,a.total,a.pct,a.createdAt];}),
+    comp:snap.completions.map(function(c){
+      return [c.day,c.score,c.total,c.pct,c.finishedAt];}),
+    rev:[snap.review.due,snap.review.upcoming,snap.review.mastered,snap.review.total],
+    jars:[snap.jars.guardar,snap.jars.diversao,snap.jars.fundo],
+    rep:snap.reply?[snap.reply.text,snap.reply.createdAt]:null,
+    bank:snap.bankCount};
+  var payload=b64urlEncode(JSON.stringify(compact));
+  return "LULY1."+payload+"."+hashStr(payload);
+}
+function expandCompact(c){
+  if(!c||c.a!=="luly-progresso")return null;
+  function arr(v){return Array.isArray(v)?v:[];}
+  return sanitizeSnapshot({
+    generatedAt:c.g,
+    today:Array.isArray(c.t)?{score:c.t[0],total:c.t[1],pct:c.t[2],
+      finishedAt:c.t[3],code:c.t[4]}:null,
+    streak:c.st,liberatedDays:c.ld,attemptsCount:c.n,avg:c.avg,
+    week:{n:arr(c.w)[0],avg:arr(c.w)[1],days:arr(c.w)[2]},
+    subjects:arr(c.sub).map(function(x){return {name:x[0],avg:x[1],n:x[2]};}),
+    attempts:arr(c.att).map(function(a){
+      return {subject:a[0],score:a[1],total:a[2],pct:a[3],createdAt:a[4]};}),
+    completions:arr(c.comp).map(function(x){
+      return {day:x[0],score:x[1],total:x[2],pct:x[3],finishedAt:x[4]};}),
+    review:{due:arr(c.rev)[0],upcoming:arr(c.rev)[1],
+      mastered:arr(c.rev)[2],total:arr(c.rev)[3]},
+    jars:{guardar:arr(c.jars)[0],diversao:arr(c.jars)[1],fundo:arr(c.jars)[2]},
+    reply:Array.isArray(c.rep)?{text:c.rep[0],createdAt:c.rep[1]}:null,
+    bankCount:c.bank});
+}
+function decodeProgressText(text){
+  var m=String(text||"").match(/LULY1\.([A-Za-z0-9_-]+)\.([0-9a-f]{8})/);
+  if(!m||hashStr(m[1])!==m[2])return null;
+  try{return expandCompact(JSON.parse(b64urlDecode(m[1])));}catch(e){return null;}
+}
+function progressShareLink(code){
+  var base=String(S.appLink||"").trim();
+  if(!/^https:\/\//.test(base))return "";
+  return base.split("#")[0]+"#progresso="+code;
+}
+function progressShareText(snap,code){
+  var lines=[];
+  lines.push("📊 Progresso da Luly — "+fmtDateTime(snap.generatedAt));
+  if(snap.today){
+    lines.push("✅ Hoje: missão concluída, "+snap.today.score+" de "+snap.today.total+
+      " ("+snap.today.pct+"%) às "+
+      new Date(snap.today.finishedAt).toLocaleTimeString("pt-BR",
+        {hour:"2-digit",minute:"2-digit"})+" · código do dia "+snap.today.code);
+  }else{
+    lines.push("🔒 Hoje: missão ainda não concluída.");
+  }
+  lines.push("🔥 Sequência: "+snap.streak+(snap.streak===1?" dia":" dias")+
+    " · dias liberados: "+snap.liberatedDays);
+  lines.push("📚 Missões: "+snap.attemptsCount+" · média geral: "+snap.avg+
+    "% · últimos 7 dias: "+snap.week.n+" missões, média "+snap.week.avg+"%");
+  if(snap.subjects.length){
+    lines.push("Matérias: "+snap.subjects.map(function(x){
+      return x.name+" "+x.avg+"%";}).join(" · "));
+  }
+  lines.push("🃏 Revisão espaçada: "+snap.review.due+" para hoje, "+
+    snap.review.upcoming+" agendadas, "+snap.review.mastered+" dominadas");
+  lines.push("💰 Potinhos: 🐷 "+fmtBRL(snap.jars.guardar)+" · 🎮 "+
+    fmtBRL(snap.jars.diversao)+" · 🏠 "+fmtBRL(snap.jars.fundo));
+  if(snap.reply)lines.push("💬 Resposta dela: “"+snap.reply.text+"”");
+  var link=progressShareLink(code);
+  if(link)lines.push("👀 Ver o progresso completo: "+link);
+  else lines.push("Código do progresso: "+code);
+  return lines.join("\n");
+}
+function currentShare(){
+  var snap=progressSnapshot(),code=snapshotCode(snap);
+  return {snap:snap,code:code,text:progressShareText(snap,code)};
+}
+function copyText(text,okMsg,isAdm){
+  function done(){if(isAdm)admNotice(okMsg);else notice(okMsg);}
+  function fallback(){
+    download("progresso-da-luly.txt",text,"text/plain;charset=utf-8");
+    done();
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done,fallback);
+  }else fallback();
+}
+
 function notice(msg,kind){ui.notice=msg;ui.noticeKind=kind||"ok";render();}
 function admNotice(msg,kind){ui.admNotice=msg;ui.admKind=kind||"ok";render(true);}
 
@@ -473,6 +679,8 @@ function render(keepScroll){
   else if(ui.screen==="adm")app.innerHTML=viewAdm();
   else if(ui.screen==="review")app.innerHTML=viewReview();
   else if(ui.screen==="mesada")app.innerHTML=viewMesada();
+  else if(ui.screen==="share")app.innerHTML=viewShare();
+  else if(ui.screen==="remote")app.innerHTML=viewRemote();
   bind();
   window.scrollTo(0,keepScroll?scrollY:0);
 }
@@ -528,6 +736,7 @@ function viewHome(){
     h+='<button type="button" class="btn amber" data-act="start-mission">🚀 COMEÇAR A MISSÃO DE HOJE</button>';
   }else{
     h+='<button type="button" class="btn" data-act="go-subjects">📚 Treino livre por matéria</button>';
+    h+='<button type="button" class="btn green" data-act="go-share">📤 Enviar meu progresso para os pais</button>';
   }
   var due=dueCards(), up=upcomingCards(), jj=jars();
   var jarTotal=jj.guardar+jj.diversao+jj.fundo;
@@ -646,6 +855,7 @@ function viewResult(){
       (wrong===1?"ela volta":"elas voltam")+" em 3 dias, depois 7 — até dominar! ⭐"
     : "Nenhuma questão nova para a Revisão Espaçada — gabarito é gabarito! ⭐")+"</div>";
   h+='<div class="stack">';
+  h+='<button type="button" class="btn green" data-act="go-share">📤 Enviar meu progresso para os pais</button>';
   if(isMission&&!passed){
     h+='<button type="button" class="btn amber" data-act="start-mission">🔁 Tentar a missão de novo</button>';
   }else if(!isMission){
@@ -708,6 +918,8 @@ function viewProgress(){
         '<b style="color:'+color+'">'+a.pct+"%</b></div>";
     });
   }
+  h+='<div class="stack"><button type="button" class="btn green" data-act="go-share">'+
+    "📤 Enviar meu progresso para os pais</button></div>";
   h+="</section>";
   return h;
 }
@@ -859,6 +1071,204 @@ function viewMesada(){
   return h;
 }
 
+
+function viewShare(){
+  var sh=currentShare(),snap=sh.snap;
+  var h='<section class="card tight"><div class="head"><div>'+
+    '<h3 style="color:var(--green);text-transform:uppercase;font-size:13px;letter-spacing:.05em">'+
+    "📤 Enviar meu progresso</h3>"+
+    '<p class="tiny" style="margin:2px 0 0">Um toque e os pais veem como você está indo, '+
+    "sem precisar pegar seu celular.</p></div>"+
+    '<button type="button" class="back" data-act="go-home" aria-label="Voltar">↩️</button></div>';
+  h+='<div class="grid2"><div class="stat"><span>Missões Feitas</span><b>'+
+     snap.attemptsCount+"</b></div>"+
+     '<div class="stat"><span>Média Geral</span><b style="color:var(--green)">'+
+     snap.avg+"%</b></div>"+
+     '<div class="stat"><span>Sequência 🔥</span><b style="color:var(--amber)">'+
+     snap.streak+(snap.streak===1?" dia":" dias")+"</b></div>"+
+     '<div class="stat"><span>Hoje</span><b style="font-size:17px;padding-top:6px">'+
+     (snap.today?"🔓 "+snap.today.score+"/"+snap.today.total+" ("+snap.today.pct+"%)"
+      :"🔒 ainda não")+"</b></div></div>";
+  var preview=sh.text
+    .replace(/https:\/\/\S+/,"(link do progresso incluído no envio)")
+    .replace(/LULY1\.[A-Za-z0-9_-]+\.[0-9a-f]{8}/,"(código do progresso incluído no envio)");
+  h+='<p class="secttl">É isto que vai ser enviado</p>'+
+     '<div class="share-text">'+esc(preview)+"</div>";
+  if(ui.notice)h+='<p class="notice '+ui.noticeKind+'" role="status">'+esc(ui.notice)+"</p>";
+  h+='<div class="stack">'+
+     '<button type="button" class="btn green" data-act="share-progress" '+
+       'style="font-size:16px;padding:15px 18px">📲 Enviar para os pais</button>'+
+     '<button type="button" class="btn ghost" data-act="copy-progress">📋 Copiar resumo + link</button>'+
+     '<div class="row"><button type="button" class="btn ghost" data-act="copy-progress-code" '+
+       'style="flex:1">Copiar só o código</button>'+
+     '<button type="button" class="btn ghost" data-act="download-progress" '+
+       'style="flex:1">⬇ Baixar arquivo</button></div></div>';
+  h+='<p class="tiny" style="margin:12px 0 0">Ao tocar em enviar, escolha o WhatsApp '+
+     "(ou outro app) e a conversa dos pais. Nada é enviado sozinho — só vai o resumo "+
+     "acima com o link do progresso, e só quando você tocar.</p>";
+  h+="</section>";
+  return h;
+}
+
+function viewRemote(){
+  var snap=S.remoteProgress;
+  var h='<section class="card tight"><div class="head"><div>'+
+    '<h3 style="color:var(--green);text-transform:uppercase;font-size:13px;letter-spacing:.05em">'+
+    "👀 Progresso da Luly — de longe</h3>"+
+    '<p class="tiny" style="margin:2px 0 0">'+
+    (snap?"Recebido dela em "+esc(fmtDateTime(snap.generatedAt))+
+      " · somente leitura, não mistura com este aparelho"
+      :"Nenhum progresso recebido ainda")+"</p></div>"+
+    '<button type="button" class="back" data-act="remote-back" aria-label="Voltar">↩️</button></div>';
+  if(ui.notice)h+='<p class="banner" role="status">'+esc(ui.notice)+"</p>";
+  if(!snap){
+    h+='<div class="center"><div style="font-size:52px" aria-hidden="true">👀</div>'+
+      "<h2>Nada recebido por aqui ainda</h2>"+
+      '<p class="small muted">Depois da missão, a Luly toca em “Enviar meu progresso '+
+      "para os pais” no celular dela e manda pelo WhatsApp. Aí é só tocar no link que "+
+      "chegar, ou colar o código no Painel dos Pais 🛡️.</p></div></section>";
+    return h;
+  }
+  if(snap.today){
+    h+='<div class="lockbox open" style="margin-top:0"><div class="emoji" aria-hidden="true">🔓</div>'+
+      '<p class="state">Missão de hoje concluída</p>'+
+      '<p class="small muted" style="margin:0">'+snap.today.score+" de "+snap.today.total+
+      " acertos ("+snap.today.pct+"%) às "+
+      esc(new Date(snap.today.finishedAt).toLocaleTimeString("pt-BR",
+        {hour:"2-digit",minute:"2-digit"}))+" · código do dia</p>"+
+      '<div><span class="code" aria-label="Código de liberação de hoje">'+
+      esc(snap.today.code)+"</span></div></div>";
+  }else{
+    h+='<div class="lockbox" style="margin-top:0"><div class="emoji" aria-hidden="true">🔒</div>'+
+      '<p class="state">Missão de hoje ainda não concluída</p>'+
+      '<p class="small muted" style="margin:0">Neste envio, o telefone dela ainda '+
+      "estava bloqueado pela missão.</p></div>";
+  }
+  h+='<div class="grid2" style="margin-top:12px">'+
+     '<div class="stat"><span>Missões Feitas</span><b>'+snap.attemptsCount+"</b></div>"+
+     '<div class="stat"><span>Média Geral</span><b style="color:var(--green)">'+snap.avg+"%</b></div>"+
+     '<div class="stat"><span>Dias Liberados</span><b>'+snap.liberatedDays+"</b></div>"+
+     '<div class="stat"><span>Sequência 🔥</span><b style="color:var(--amber)">'+
+     snap.streak+(snap.streak===1?" dia":" dias")+"</b></div></div>";
+  h+='<div class="analysis"><h4 style="margin:0;font-size:14px;color:#93c5fd">'+
+     "📅 Últimos 7 dias</h4><p>"+snap.week.n+
+     (snap.week.n===1?" missão":" missões")+" · média de "+snap.week.avg+
+     "% · "+snap.week.days+(snap.week.days===1?" dia liberado":" dias liberados")+
+     (snap.bankCount?" · banco com "+snap.bankCount+" questões no aparelho dela":"")+
+     "</p></div>";
+  if(snap.subjects.length){
+    h+='<p class="secttl">Média por matéria (menor primeiro)</p>';
+    snap.subjects.forEach(function(x){
+      var color=x.avg>=80?"var(--green)":x.avg>=50?"var(--amber)":"var(--rose)";
+      h+='<div class="bar-row"><span class="nm">'+esc(x.name)+
+        '</span><span class="bar"><i style="width:'+x.avg+"%;background:"+color+
+        '"></i></span><span class="vl">'+x.avg+"% · "+x.n+"x</span></div>";
+    });
+  }
+  h+='<div class="analysis" style="border-color:#a78bfa55;background:#2e106566">'+
+    '<h4 style="margin:0;font-size:14px;color:#c4b5fd">🃏 Revisão Espaçada</h4>'+
+    '<div class="grid3" style="margin-top:10px">'+
+    '<div class="stat"><span>Para hoje</span><b style="color:#c4b5fd">'+snap.review.due+"</b></div>"+
+    '<div class="stat"><span>Agendadas</span><b>'+snap.review.upcoming+"</b></div>"+
+    '<div class="stat"><span>Dominadas ⭐</span><b style="color:var(--amber)">'+
+    snap.review.mastered+"</b></div></div></div>";
+  h+='<p class="secttl">💰 Potinhos da mesada</p>'+
+     '<div class="grid3">'+
+     '<div class="stat"><span>🐷 Guardar</span><b style="font-size:15px;color:var(--green)">'+
+     esc(fmtBRL(snap.jars.guardar))+"</b></div>"+
+     '<div class="stat"><span>🎮 Diversão</span><b style="font-size:15px;color:#38bdf8">'+
+     esc(fmtBRL(snap.jars.diversao))+"</b></div>"+
+     '<div class="stat"><span>🏠 Casa</span><b style="font-size:15px;color:var(--amber)">'+
+     esc(fmtBRL(snap.jars.fundo))+"</b></div></div>";
+  if(snap.reply){
+    h+='<div class="recado"><div class="who"><span>💬 Última resposta dela</span><span>'+
+      esc(fmtDateTime(snap.reply.createdAt))+"</span></div><p>“"+esc(snap.reply.text)+"”</p></div>";
+  }
+  if(snap.attempts.length){
+    h+='<p class="secttl">Últimas missões</p>';
+    snap.attempts.slice(0,8).forEach(function(a){
+      var color=a.pct>=80?"var(--green)":a.pct>=50?"var(--amber)":"var(--rose)";
+      h+='<div class="hist"><span><b>'+esc(a.subject)+"</b> · "+a.score+"/"+a.total+"</span>"+
+        '<span class="muted">'+esc(fmtDateTime(a.createdAt))+"</span>"+
+        '<b style="color:'+color+'">'+a.pct+"%</b></div>";
+    });
+  }
+  if(snap.completions.length){
+    h+='<p class="secttl">Últimas liberações</p>';
+    snap.completions.slice(0,7).forEach(function(c){
+      h+='<div class="hist"><span><b>'+esc(fmtDay(c.day))+"</b> · "+c.score+"/"+c.total+
+        " ("+c.pct+"%)</span>"+
+        '<span class="muted">'+
+        esc(new Date(c.finishedAt).toLocaleTimeString("pt-BR",
+          {hour:"2-digit",minute:"2-digit"}))+"</span></div>";
+    });
+  }
+  h+='<div class="stack">';
+  if(ui.confirmClearRemote){
+    h+='<div class="row"><button type="button" class="btn ghost" data-act="clear-remote-cancel" '+
+       'style="flex:1">Cancelar</button>'+
+       '<button type="button" class="btn rose" data-act="clear-remote" style="flex:1">'+
+       "Apagar recebido mesmo</button></div>";
+  }else{
+    h+='<button type="button" class="btn rose" data-act="clear-remote-ask">'+
+       "🧹 Apagar este progresso recebido</button>";
+  }
+  h+='<button type="button" class="btn ghost" data-act="remote-back">↩️ Voltar</button></div>';
+  h+='<p class="tiny" style="margin:12px 0 0">Para atualizar, peça um novo envio depois '+
+     "da próxima missão e toque no link novo — ele substitui este.</p>";
+  h+="</section>";
+  return h;
+}
+
+function remoteAdmPanel(){
+  var snap=S.remoteProgress;
+  var h='<div class="panel" style="border-color:#34d39955"><h4>👀 Progresso de longe (recebido dela)</h4>';
+  h+="<p>Depois da missão, ela toca em <b>“Enviar meu progresso para os pais”</b> no "+
+     "celular dela e manda pelo WhatsApp. Você toca no link que chegar — ou cola aqui o "+
+     "link/código — e vê média, matérias, sequência, revisão e potinhos <b>sem pegar o "+
+     "celular dela</b>. O que chega fica separado dos dados deste aparelho e nada é "+
+     "enviado sozinho: o envio é sempre um toque dela.</p>";
+  if(snap){
+    h+='<div class="hist"><span><b>Último recebido</b> · '+esc(fmtDateTime(snap.generatedAt))+
+       "</span><span class=\"muted\">"+(snap.today?"🔓 hoje "+snap.today.score+"/"+
+       snap.today.total+" ("+snap.today.pct+"%)":"🔒 hoje ainda não")+
+       " · 🔥 "+snap.streak+(snap.streak===1?" dia":" dias")+
+       " · média "+snap.avg+"%</span></div>";
+    h+='<div class="stack"><button type="button" class="btn green" data-act="view-remote">'+
+       "👀 Ver o progresso completo dela</button>";
+    if(ui.confirmClearRemote){
+      h+='<div class="row"><button type="button" class="btn ghost" '+
+         'data-act="clear-remote-cancel" style="flex:1">Cancelar</button>'+
+         '<button type="button" class="btn rose" data-act="clear-remote" style="flex:1">'+
+         "Apagar recebido mesmo</button></div>";
+    }else{
+      h+='<button type="button" class="btn rose" data-act="clear-remote-ask">'+
+         "🧹 Apagar progresso recebido</button>";
+    }
+    h+="</div>";
+  }else{
+    h+="<p>Nenhum progresso recebido ainda neste aparelho.</p>";
+  }
+  h+='<form id="remote-import-form"><div class="field">'+
+     '<label for="remote-paste">Colar o link, código ou texto que ela enviou</label>'+
+     '<textarea id="remote-paste" class="codebox" rows="3" '+
+     'placeholder="Cole aqui a mensagem inteira do WhatsApp, o link ou só o código LULY1.…"></textarea></div>'+
+     '<div class="stack"><button type="submit" class="btn green">'+
+     "👀 Ver progresso recebido</button>"+
+     '<button type="button" class="btn ghost" data-act="import-progress-file">'+
+     "Importar arquivo de progresso (.json)</button></div></form>";
+  h+='<form id="app-link-form" style="border-top:1px solid var(--line);margin-top:14px;padding-top:4px">'+
+     '<div class="field"><label for="app-link">Link do app dela '+
+     "(é ele que o botão de enviar usa para montar o link do progresso)</label>"+
+     '<input type="url" id="app-link" value="'+esc(S.appLink)+'" '+
+     'placeholder="https://…" aria-label="Link do app dela" /></div>'+
+     '<div class="stack"><button type="submit" class="btn ghost">Salvar link do app</button></div>'+
+     "<p>Deixe o link que ela realmente abre no celular. Se ficar vazio ou inválido, "+
+     "o envio vai só com o código, para colar aqui.</p></form>";
+  h+="</div>";
+  return h;
+}
+
 function viewGate(){
   var creating=!S.pinHash;
   var h='<section class="card center"><div class="bigicon" aria-hidden="true" '+
@@ -941,6 +1351,8 @@ function viewAdm(){
     '<div class="stack"><button type="submit" class="btn ghost">Salvar meta neste aparelho</button></div>'+
     "<p>Para mudar a meta <b>à distância</b>, salve aqui na sua cópia e publique o JSON na seção de atualização remota abaixo.</p></form>";
   h+="</div>";
+
+  h+=remoteAdmPanel();
 
   /* arquivo / backup */
   h+='<div class="panel"><h4>📦 App e backup</h4>'+
@@ -1471,6 +1883,36 @@ function bind(){
     admNotice("Meta da família salva: "+title+" — "+fmtBRL(cents)+". 🎯 Publique o JSON para chegar no celular dela.");
   });
 
+
+  var remoteImport=$("#remote-import-form");
+  if(remoteImport)remoteImport.addEventListener("submit",function(e){
+    e.preventDefault();
+    var snap=decodeProgressText($("#remote-paste").value);
+    if(!snap){
+      admNotice("Não achei um progresso válido aí. Cole a mensagem inteira que ela "+
+        "enviou, o link ou o código LULY1.… completo.","err");
+      return;
+    }
+    S.remoteProgress=snap;save();
+    ui.admNotice="";ui.notice="Progresso da Luly recebido. 👀";
+    ui.screen="remote";render();
+  });
+
+  var appLinkForm=$("#app-link-form");
+  if(appLinkForm)appLinkForm.addEventListener("submit",function(e){
+    e.preventDefault();
+    var link=$("#app-link").value.trim();
+    if(link&&!/^https:\/\//.test(link)){
+      admNotice("O link do app precisa começar com https:// — ou deixe vazio "+
+        "para enviar só o código.","err");
+      return;
+    }
+    S.appLink=link;save();
+    admNotice(link?"Link do app salvo. O botão de enviar dela monta o link do "+
+      "progresso a partir dele (vale nos aparelhos onde este link estiver salvo)."
+      :"Link apagado: o envio dela vai só com o código, para colar aqui.");
+  });
+
   var pinChange=$("#pin-change-form");
   if(pinChange)pinChange.addEventListener("submit",function(e){
     e.preventDefault();
@@ -1523,6 +1965,50 @@ document.addEventListener("click",function(e){
       else rv2.done=true;
       render();
     }
+    else if(act==="go-share"){ui.notice="";ui.screen="share";render();}
+    else if(act==="share-progress"){
+      var sh=currentShare();
+      if(navigator.share){
+        navigator.share({title:"Progresso da Luly",text:sh.text}).then(function(){
+          notice("Progresso enviado! Os pais já podem ver de longe. 👀💙");
+        },function(err){
+          if(err&&err.name==="AbortError"){
+            notice("Envio cancelado — quando quiser, toque em enviar de novo.","warn");
+          }else{
+            copyText(sh.text,"Não abriu a tela de envio aqui; copiei o resumo "+
+              "para você colar na conversa dos pais. 📋");
+          }
+        });
+      }else{
+        copyText(sh.text,"Resumo copiado! Cole na conversa dos pais no WhatsApp. 📋");
+      }
+    }
+    else if(act==="copy-progress"){
+      copyText(currentShare().text,"Resumo + link copiados! Cole na conversa dos pais. 📋");
+    }
+    else if(act==="copy-progress-code"){
+      copyText(currentShare().code,"Código copiado! Os pais colam no Painel dos Pais 🛡️.");
+    }
+    else if(act==="download-progress"){
+      var sh2=currentShare();
+      download("progresso-da-luly.json",
+        JSON.stringify({app:"luly-progresso",snapshot:sh2.snap},null,2),
+        "application/json;charset=utf-8");
+      notice("Arquivo do progresso baixado. Envie para os pais importarem no painel. ⬇");
+    }
+    else if(act==="view-remote"){ui.notice="";ui.screen="remote";render();}
+    else if(act==="remote-back"){
+      ui.notice="";ui.confirmClearRemote=false;
+      ui.screen=ui.unlocked?"adm":"home";render();
+    }
+    else if(act==="clear-remote-ask"){ui.confirmClearRemote=true;render(true);}
+    else if(act==="clear-remote-cancel"){ui.confirmClearRemote=false;render(true);}
+    else if(act==="clear-remote"){
+      S.remoteProgress=null;ui.confirmClearRemote=false;save();
+      if(ui.screen==="adm")admNotice("Progresso recebido apagado deste aparelho.");
+      else{ui.notice="Progresso recebido apagado deste aparelho.";render();}
+    }
+    else if(act==="import-progress-file"){$("#progress-file").click();}
     else if(act==="goal-clear"){
       S.familyGoal=null;save();
       admNotice("Meta do Fundo da Família removida. Publique o JSON para atualizar o celular dela.");
@@ -1633,7 +2119,35 @@ document.addEventListener("click",function(e){
   }
 });
 
+
+function handleProgressFile(input){
+  var file=input.files&&input.files[0];
+  input.value="";
+  if(!file)return;
+  var reader=new FileReader();
+  reader.onload=function(){
+    var text=String(reader.result),snap=null;
+    try{
+      var data=JSON.parse(text);
+      if(data&&data.snapshot)snap=sanitizeSnapshot(data.snapshot);
+      else if(data&&data.a==="luly-progresso")snap=expandCompact(data);
+      else snap=sanitizeSnapshot(data);
+    }catch(err){snap=null;}
+    if(!snap)snap=decodeProgressText(text);
+    if(!snap){
+      admNotice("Não consegui importar: o arquivo não é um progresso válido "+
+        "do App da Luly.","err");
+      return;
+    }
+    S.remoteProgress=snap;save();
+    ui.admNotice="";ui.notice="Progresso da Luly importado. 👀";
+    ui.screen="remote";render();
+  };
+  reader.readAsText(file);
+}
+
 document.addEventListener("change",function(e){
+  if(e.target.id==="progress-file"){handleProgressFile(e.target);return;}
   if(e.target.id!=="import-file")return;
   var file=e.target.files&&e.target.files[0];
   e.target.value="";
@@ -1652,6 +2166,8 @@ document.addEventListener("change",function(e){
       if(!Array.isArray(merged.allowanceDeleted))merged.allowanceDeleted=[];
       if(!merged.familyGoal||typeof merged.familyGoal.title!=="string"||
          !(Number(merged.familyGoal.targetCents)>0))merged.familyGoal=null;
+      merged.remoteProgress=sanitizeSnapshot(merged.remoteProgress);
+      if(typeof merged.appLink!=="string")merged.appLink=d.appLink;
       S=merged;save();ui.screen="adm";
       admNotice("Backup importado: "+S.attempts.length+" missões e "+S.bank.length+" questões restauradas.");
     }catch(err){
@@ -1661,6 +2177,20 @@ document.addEventListener("change",function(e){
   reader.readAsText(file);
 });
 
+(function(){
+  try{
+    var m=String(window.location.hash||"")
+      .match(/progresso=(LULY1\.[A-Za-z0-9_-]+\.[0-9a-f]{8})/);
+    if(m){
+      var snap=decodeProgressText(m[1]);
+      if(snap){
+        S.remoteProgress=snap;save();
+        ui.screen="remote";
+        ui.notice="Progresso da Luly recebido pelo link. 👀";
+      }
+    }
+  }catch(e){}
+})();
 render();
 syncRemote(false);
 </script>
