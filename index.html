@@ -148,6 +148,15 @@
   .btn.violet{background:#7c3aed26;border-color:#a78bfa66;color:#ddd6fe;box-shadow:none;font-size:14px;padding:13px 16px;}
   .btn.violet.due{background:linear-gradient(90deg,#7c3aed,#9333ea);color:#fff;}
   .btn.amber-soft{background:#f59e0b1a;border-color:#f59e0b66;color:#fcd34d;box-shadow:none;font-size:14px;padding:13px 16px;}
+  .btn.kpop{background:linear-gradient(90deg,#db2777,#9333ea);border-color:#f472b666;color:#fff;box-shadow:0 12px 24px #db277733;font-size:15px;}
+  .btn.kpop-locked{background:#db27771a;border-color:#f472b655;color:#f9a8d4;box-shadow:none;font-size:14px;padding:13px 16px;}
+  .kpop-hero{border-radius:20px;padding:18px 14px;text-align:center;border:1px solid #f472b655;
+    background:linear-gradient(135deg,#db277733,#9333ea26 55%,#2563eb26);}
+  .kpop-hero .disc{font-size:44px;line-height:1;}
+  .member-chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:12px;}
+  .member-chips span{border:1px solid #f472b64d;background:#02061799;color:#fbcfe8;
+    border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:800;}
+  .topic.kpop-topic{border-color:#f472b655;background:#db277733;color:#f9a8d4;}
   .badge{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:900;background:#a78bfa;color:#020617;}
   .badge.grey{background:#334155;color:#e2e8f0;}
   .badge.amberb{background:var(--amber);color:#020617;}
@@ -223,7 +232,10 @@
    limpa, com botão "Ler o texto" que abre o texto-base para consulta
    e fecha voltando à questão sem perder a resposta marcada.
    Questões do mesmo texto compartilham o texto (sem repetir no
-   enunciado nem no JSON publicado) e vêm juntas na missão/revisão. */
+   enunciado nem no JSON publicado) e vêm juntas na missão/revisão.
+   Quiz K-pop (28/12/2026): recompensa depois da missão do dia —
+   modo só Stray Kids (a banda favorita dela) e modo bandas atuais.
+   Não conta para a missão nem para o progresso de estudos. */
 
 var REMOTE_DEFAULT = "https://gist.githubusercontent.com/marcossantanax/5b0e83a1a9e573e3f2c3085d8ff22bab/raw/questoes.json";
 /* SHA-256 do código de instalação do responsável (código longo,
@@ -328,6 +340,54 @@ var SEED = [
   return q;
 });
 
+/* Quiz K-pop (28/12/2026): recompensa divertida para depois da
+   missão do dia — a banda favorita da Luly é o Stray Kids, então há
+   um modo só deles e outro de bandas atuais em geral. Não entra na
+   missão, no progresso de estudos nem na Revisão Espaçada: é só
+   diversão, com recorde próprio salvo neste aparelho.
+   [grupo, tema, pergunta, alternativas, correta, explicação] */
+var KPOP = [
+["skz","Stray Kids","Quantos integrantes tem o Stray Kids?",["6","7","8","9"],"8","São 8: Bang Chan, Lee Know, Changbin, Hyunjin, Han, Felix, Seungmin e I.N."],
+["skz","Stray Kids","Como se chama o fandom do Stray Kids?",["ARMY","STAY","MOA","BLINK"],"STAY","Quem fica com eles é STAY — de “stay”, ficar em inglês. 💙"],
+["skz","Stray Kids","Quem é o líder do Stray Kids?",["Felix","Bang Chan","Hyunjin","I.N"],"Bang Chan","Bang Chan é o líder — e também produz as músicas do grupo."],
+["skz","Stray Kids","Em que ano o Stray Kids estreou?",["2016","2018","2020","2022"],"2018","A estreia foi em 25 de março de 2018, com o álbum I Am Not."],
+["skz","Stray Kids","A unidade que produz as músicas do Stray Kids se chama 3RACHA. Quem faz parte dela?",["Felix, Hyunjin e I.N","Bang Chan, Changbin e Han","Lee Know, Seungmin e Felix","Hyunjin, Han e Seungmin"],"Bang Chan, Changbin e Han","Os três escrevem e produzem quase todas as músicas do grupo."],
+["skz","Stray Kids","O Felix nasceu em qual país?",["Coreia do Sul","Japão","Austrália","Canadá"],"Austrália","Felix nasceu em Sydney, na Austrália — e tem aquela voz super grave!"],
+["skz","Stray Kids","Quem é o maknae (o mais novo) do Stray Kids?",["Seungmin","Han","Felix","I.N"],"I.N","I.N é o caçula do grupo — e um dos vocalistas."],
+["skz","Stray Kids","O lightstick do Stray Kids se chama Nachimbong e tem formato de quê?",["Estrela","Bússola","Coração","Microfone"],"Bússola","É uma bússola: para o STAY nunca se perder. 🧭"],
+["skz","Stray Kids","Na música “God's Menu”, os meninos comparam a música deles com o quê?",["Uma receita de chef de cozinha","Uma corrida de carro","Uma viagem de avião","Um jogo de futebol"],"Uma receita de chef de cozinha","“Cooking like a chef” — eles “cozinham” a música como chefs!"],
+["skz","Stray Kids","“S-Class” é a música principal de qual álbum?",["NOEASY","5-Star","ATE","Oddinary"],"5-Star","S-Class, do álbum 5-Star: classe especial, cinco estrelas! ⭐"],
+["skz","Stray Kids","“Chk Chk Boom” faz parte de qual álbum?",["Rock-Star","ATE","IN LIFE","GO LIVE"],"ATE","Chk Chk Boom é do álbum ATE, de 2024."],
+["skz","Stray Kids","“MANIAC” é de qual álbum?",["Oddinary","MAXIDENT","Clé 1: MIROH","I Am You"],"Oddinary","MANIAC abre o álbum Oddinary, de 2022."],
+["skz","Stray Kids","Quantos gatos o Lee Know tem?",["1","2","3","5"],"3","São três: Soonie, Doongie e Dori. 🐱"],
+["skz","Stray Kids","Quem é conhecido pela voz principal e por cantar as partes mais difíceis?",["Changbin","Seungmin","Lee Know","Hyunjin"],"Seungmin","Seungmin é um dos vocalistas principais do grupo."],
+["skz","Stray Kids","Além de dançar muito, qual integrante adora pintar e desenhar?",["Hyunjin","Felix","I.N","Bang Chan"],"Hyunjin","Hyunjin pinta quadros e posta as artes dele para os fãs. 🎨"],
+["skz","Stray Kids","Qual é o nome completo do Han?",["Han Jisung","Han Minho","Han Felix","Han Changbin"],"Han Jisung","Han Jisung: rapper, vocalista e produtor do 3RACHA."],
+["skz","Stray Kids","Na música “CASE 143”, o número 143 significa o quê?",["O número do quarto deles","“I love you” (1, 4 e 3 letras)","A data do aniversário do grupo","O número de shows da turnê"],"“I love you” (1, 4 e 3 letras)","I (1) love (4) you (3) — um código de amor! 💌"],
+["skz","Stray Kids","“LALALALA” é a música principal de qual álbum?",["ATE","5-Star","Rock-Star","NOEASY"],"Rock-Star","LALALALA, do álbum Rock-Star — trocadilho com “rockstar”!"],
+["skz","Stray Kids","Como os meninos se apresentam no começo dos vídeos?",["“Step out! Olá, nós somos o Stray Kids!”","“1, 2, 3, fighting!”","“We are one!”","“Say the name!”"],"“Step out! Olá, nós somos o Stray Kids!”","“Step out!” é a saudação oficial deles."],
+["geral","BTS","Como se chama o fandom do BTS?",["STAY","ARMY","ONCE","CARAT"],"ARMY","O fandom do BTS é o ARMY."],
+["geral","BLACKPINK","Quantas integrantes tem o BLACKPINK?",["3","4","5","7"],"4","Jisoo, Jennie, Rosé e Lisa: quatro integrantes."],
+["geral","BLACKPINK","A Lisa, do BLACKPINK, nasceu em qual país?",["Coreia do Sul","Tailândia","Japão","China"],"Tailândia","Lisa nasceu na Tailândia e foi treinar na Coreia ainda adolescente."],
+["geral","TWICE","Quantas integrantes tem o TWICE?",["5","7","9","11"],"9","São 9 integrantes — e o fandom se chama ONCE."],
+["geral","SEVENTEEN","Apesar do nome, quantos integrantes tem o SEVENTEEN?",["17","13","10","7"],"13","São 13 integrantes! O 17 vem de 13 + 3 unidades + 1 grupo."],
+["geral","aespa","Karina, Winter, Giselle e Ningning formam qual grupo?",["IVE","aespa","ITZY","NMIXX"],"aespa","É o aespa, de “Next Level” e “Supernova”."],
+["geral","IVE","“Love Dive” e “After LIKE” são músicas de qual grupo?",["LE SSERAFIM","IVE","TWICE","BABYMONSTER"],"IVE","São do IVE — o grupo da Wonyoung."],
+["geral","ENHYPEN","“Drunk-Dazed” e “Bite Me” são músicas de qual grupo?",["TXT","ENHYPEN","RIIZE","ATEEZ"],"ENHYPEN","São do ENHYPEN."],
+["geral","TXT","Como se chama o fandom do TXT (TOMORROW X TOGETHER)?",["MOA","STAY","ATINY","ENGENE"],"MOA","MOA: “moments of alwaysness”, momentos para sempre."],
+["geral","ITZY","“WANNABE” e “LOCO” são músicas de qual grupo?",["ITZY","aespa","IVE","(G)I-DLE"],"ITZY","São do ITZY — o grupo da Ryujin e da Yeji."],
+["geral","(G)I-DLE","“Queencard” e “TOMBOY” são músicas de qual grupo?",["NMIXX","(G)I-DLE","LE SSERAFIM","TWICE"],"(G)I-DLE","São do (G)I-DLE, o grupo da Soyeon."],
+["geral","BABYMONSTER","“BATTER UP” e “SHEESH” são músicas de qual grupo?",["BABYMONSTER","IVE","ITZY","aespa"],"BABYMONSTER","São do BABYMONSTER, da mesma empresa do BLACKPINK."],
+["geral","RIIZE","“Get A Guitar” é a música de estreia de qual grupo?",["ENHYPEN","RIIZE","TXT","SEVENTEEN"],"RIIZE","É do RIIZE, que estreou em 2023."],
+["geral","K-pop","K-pop é a música pop de qual país?",["Japão","China","Coreia do Sul","Tailândia"],"Coreia do Sul","K de “Korean”: pop da Coreia do Sul. 🇰🇷"]
+].map(function(r){
+  return {group:r[0],topic:r[1],text:r[2],options:r[3],correctOpt:r[4],explanation:r[5]};
+});
+var KPOP_MODES={
+  skz:{name:"Só Stray Kids",icon:"🧭"},
+  geral:{name:"Bandas atuais",icon:"🎤"}
+};
+
 function $(s){return document.querySelector(s);}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -379,6 +439,7 @@ function defaultState(){
     remoteUrl:REMOTE_DEFAULT, lastSyncAt:"", lastSyncStatus:"",
     reviewCards:[], allowance:[], allowanceDeleted:[], familyGoal:null,
     appLink:"https://marcossantanax.github.io/app-da-luly/", remoteProgress:null,
+    kpopBest:{skz:null,geral:null}, kpopPlays:0,
     config:{count:10, minPct:0}
   };
 }
@@ -438,6 +499,13 @@ function load(){
       if(!merged.familyGoal||typeof merged.familyGoal.title!=="string"||
          !(Number(merged.familyGoal.targetCents)>0))merged.familyGoal=null;
       merged.remoteProgress=sanitizeSnapshot(merged.remoteProgress);
+      if(!merged.kpopBest||typeof merged.kpopBest!=="object")merged.kpopBest={skz:null,geral:null};
+      ["skz","geral"].forEach(function(k){
+        var b=merged.kpopBest[k];
+        merged.kpopBest[k]=(b&&Number(b.total)>0&&Number(b.score)>=0)
+          ?{score:Number(b.score),total:Number(b.total)}:null;
+      });
+      merged.kpopPlays=Math.max(0,Number(merged.kpopPlays)||0);
       if(typeof merged.appLink!=="string")merged.appLink=d.appLink;
       if(!/^[0-9a-f]{32,128}$/.test(merged.daySecret||""))merged.daySecret="";
       merged.activated=!!merged.activated||(!!merged.daySecret&&!merged.pinHash);
@@ -493,7 +561,8 @@ var ui={screen:"home",banner:"",notice:"",noticeKind:"ok",
   quiz:null, admNotice:"", admKind:"ok", unlocked:false, gateParentSetup:false,
   confirmRotate:false, textOpen:null,
   confirmClear:false, confirmLegacy:false, confirmReset:false, syncing:false,
-  review:null, confirmResetReviews:false, mesadaNotice:"", mesadaKind:"ok", confirmClearRemote:false};
+  review:null, confirmResetReviews:false, mesadaNotice:"", mesadaKind:"ok", confirmClearRemote:false,
+  kpop:null};
 var pendingLegacy=null; /* banco antigo (sem versão) aguardando decisão dos pais */
 
 function recommended(){return ROTATION[new Date().getDay()]||[];}
@@ -908,6 +977,9 @@ function render(keepScroll){
   else if(ui.screen==="mesada")app.innerHTML=viewMesada();
   else if(ui.screen==="share")app.innerHTML=viewShare();
   else if(ui.screen==="remote")app.innerHTML=viewRemote();
+  else if(ui.screen==="kpop")app.innerHTML=viewKpop();
+  else if(ui.screen==="kpop-quiz")app.innerHTML=viewKpopQuiz();
+  else if(ui.screen==="kpop-result")app.innerHTML=viewKpopResult();
   bind();
   window.scrollTo(0,keepScroll?scrollY:0);
 }
@@ -974,6 +1046,8 @@ function viewHome(){
   h+='<button type="button" class="btn ghost" data-act="go-progress">📊 Meu Progresso &amp; Análise de Desempenho</button>';
   h+='<button type="button" class="btn amber-soft" data-act="go-mesada">💰 Minha Mesada &amp; os 3 Potinhos'+
     (S.allowance.length?' <span class="badge amberb">'+esc(fmtBRL(jarTotal))+"</span>":"")+"</button>";
+  h+='<button type="button" class="btn '+(done?"kpop":"kpop-locked")+'" data-act="go-kpop">🎤 Quiz K-pop — Stray Kids &amp; bandas atuais'+
+    (done?"":" 🔒")+"</button>";
   h+="</div>";
   var realCount=S.bank.filter(function(q){return q.source;}).length;
   h+='<p class="tiny" style="margin:14px 0 0">'+S.bank.length+" questões no banco"+
@@ -1123,12 +1197,138 @@ function viewResult(){
     h+='<button type="button" class="btn" data-act="start-subject" data-subject="'+esc(q.subject)+'">🔁 Jogar de Novo</button>';
   }
   if(liberatedToday()){
+    h+='<button type="button" class="btn kpop" data-act="go-kpop">🎤 Recompensa: Quiz K-pop — Stray Kids</button>';
     h+='<button type="button" class="btn ghost" data-act="go-subjects">📚 Treino livre por matéria</button>';
   }
   h+='<button type="button" class="btn ghost" data-act="go-progress">📊 Ver Meu Progresso</button>';
   h+='<button type="button" class="btn ghost" data-act="go-home">🏠 Voltar ao início</button>';
   h+="</div></section>";
   return h;
+}
+
+function kpopBestLine(mode){
+  var b=S.kpopBest&&S.kpopBest[mode];
+  return b?"🏆 Seu recorde: "+b.score+" de "+b.total:"";
+}
+function viewKpop(){
+  var done=liberatedToday();
+  var skzCount=KPOP.filter(function(q){return q.group==="skz";}).length;
+  var h='<section class="card tight"><div class="head"><div><h3>🎤 Quiz K-pop</h3>'+
+    '<p class="tiny" style="margin:2px 0 0">'+(done
+      ?"Missão feita, telefone liberado — agora é diversão! 🎉"
+      :"🔒 O quiz abre depois da missão de hoje, como recompensa.")+'</p></div>'+
+    '<button type="button" class="back" data-act="go-home" aria-label="Voltar">↩️</button></div>';
+  h+='<div class="kpop-hero"><div class="disc" aria-hidden="true">🧭</div>'+
+    '<h2 style="margin:8px 0 2px">Stray Kids</h2>'+
+    '<p class="small" style="margin:0;color:#fbcfe8">“Step out!” — sua banda favorita, '+
+    skzCount+" perguntas só deles.</p>"+
+    '<div class="member-chips" aria-label="Integrantes do Stray Kids">'+
+    ["Bang Chan","Lee Know","Changbin","Hyunjin","Han","Felix","Seungmin","I.N"]
+      .map(function(n){return "<span>"+n+"</span>";}).join("")+"</div></div>";
+  if(!done){
+    h+='<div class="stack"><button type="button" class="btn amber" data-act="start-mission">'+
+      "🚀 Fazer a missão de hoje primeiro</button></div>"+
+      '<p class="tiny center" style="margin:12px 0 0">Terminou a missão, o quiz libera na hora — '+
+      "e o telefone também. 💙</p>";
+  }else{
+    h+='<div class="stack">'+
+      '<button type="button" class="btn kpop" data-act="start-kpop" data-mode="skz">'+
+        "🧭 Só Stray Kids — 10 perguntas</button>"+
+      (kpopBestLine("skz")?'<p class="tiny center" style="margin:0">'+kpopBestLine("skz")+"</p>":"")+
+      '<button type="button" class="btn ghost" data-act="start-kpop" data-mode="geral">'+
+        "🎤 Bandas atuais — Stray Kids, BTS, BLACKPINK e mais</button>"+
+      (kpopBestLine("geral")?'<p class="tiny center" style="margin:0">'+kpopBestLine("geral")+"</p>":"")+
+      "</div>"+
+      '<p class="tiny center" style="margin:14px 0 0">As perguntas mudam de ordem a cada rodada'+
+      (S.kpopPlays?" · você já jogou "+S.kpopPlays+(S.kpopPlays===1?" vez":" vezes"):"")+
+      ". Sem nota, sem pressão: é só para se divertir. 💜</p>";
+  }
+  h+="</section>";
+  return h;
+}
+function viewKpopQuiz(){
+  var q=ui.kpop; if(!q)return viewKpop();
+  var cur=q.list[q.idx];
+  var pct=Math.round(((q.idx+(q.picked?1:0))/q.list.length)*100);
+  var h='<section class="card tight"><div class="head"><div>'+
+    '<h3 style="color:#f9a8d4;text-transform:uppercase;font-size:13px;letter-spacing:.05em">'+
+      KPOP_MODES[q.mode].icon+" Quiz K-pop · "+esc(KPOP_MODES[q.mode].name)+"</h3>"+
+    '<p class="tiny" style="margin:2px 0 0">Pergunta '+(q.idx+1)+" de "+q.list.length+
+      " · ⭐ "+q.score+(q.score===1?" acerto":" acertos")+"</p></div>"+
+    '<button type="button" class="btn ghost small" data-act="quit-kpop">↩️ Sair</button></div>';
+  h+='<div class="progress" aria-hidden="true"><i style="width:'+pct+
+    '%;background:linear-gradient(90deg,#ec4899,#a855f7)"></i></div>';
+  h+='<span class="topic kpop-topic">'+esc(cur.topic)+"</span>";
+  h+='<p class="qtext">'+esc(cur.text)+"</p>";
+  cur.shuffled.forEach(function(opt,i){
+    var cls="opt";
+    if(q.picked!==null){
+      if(opt===cur.correctOpt)cls+=" correct";
+      else if(opt===q.picked)cls+=" wrong";
+      else cls+=" dim";
+    }
+    h+='<button type="button" class="'+cls+'" data-act="pick-kpop" data-opt="'+esc(opt)+'"'+
+      (q.picked!==null?" disabled":"")+'><span class="letter">'+["A","B","C","D","E"][i]+
+      "</span><span>"+esc(opt)+"</span></button>";
+  });
+  if(q.picked!==null){
+    var right=q.picked===cur.correctOpt;
+    h+='<div class="feedback '+(right?"good":"bad")+'" role="status">'+
+      (right?"✨ Isso aí, STAY! ":"💡 Quase! ")+esc(cur.explanation)+"</div>";
+    h+='<div class="stack"><button type="button" class="btn kpop" data-act="next-kpop">'+
+      (q.idx+1<q.list.length?"Próxima pergunta ➔":"Ver o resultado 🏁")+"</button></div>";
+  }
+  h+="</section>";
+  return h;
+}
+function kpopTitle(score,total,mode){
+  var pct=total?score/total:0;
+  if(pct===1)return mode==="skz"?"🏆 STAY nível máximo!":"🏆 Rainha do K-pop!";
+  if(pct>=0.8)return "🌟 Fã de verdade!";
+  if(pct>=0.5)return "💜 No caminho do fandom!";
+  return "🎧 Começando a virar fã!";
+}
+function viewKpopResult(){
+  var q=ui.kpop; if(!q)return viewKpop();
+  var other=q.mode==="skz"?"geral":"skz";
+  var h='<section class="card center">';
+  h+='<div style="font-size:52px" aria-hidden="true">'+
+    (q.score===q.list.length?"🏆":q.score>=q.list.length/2?"🎤":"💜")+"</div>";
+  h+="<h2>"+esc(kpopTitle(q.score,q.list.length,q.mode))+"</h2>";
+  h+='<p class="mission-line" style="color:#f9a8d4">'+
+    esc(KPOP_MODES[q.mode].name)+": "+q.score+" de "+q.list.length+" acertos</p>";
+  h+='<p class="small muted">'+(q.newBest
+    ?"🎉 Novo recorde seu neste modo!"
+    :kpopBestLine(q.mode)||"Continue jogando para bater seu recorde.")+"</p>";
+  h+='<div class="stack">'+
+    '<button type="button" class="btn kpop" data-act="start-kpop" data-mode="'+q.mode+'">'+
+      "🔁 Jogar de novo</button>"+
+    '<button type="button" class="btn ghost" data-act="start-kpop" data-mode="'+other+'">'+
+      KPOP_MODES[other].icon+" Agora: "+esc(KPOP_MODES[other].name)+"</button>"+
+    '<button type="button" class="btn ghost" data-act="go-home">🏠 Voltar ao início</button>'+
+    "</div></section>";
+  return h;
+}
+function startKpop(mode){
+  if(!liberatedToday()){ui.screen="kpop";render();return;}
+  var pool=mode==="skz"
+    ?KPOP.filter(function(q){return q.group==="skz";})
+    :KPOP.slice();
+  var list=shuffle(pool).slice(0,Math.min(10,pool.length)).map(function(q){
+    var c=Object.assign({},q);c.shuffled=shuffle(q.options);return c;
+  });
+  ui.kpop={mode:mode,idx:0,score:0,picked:null,list:list,newBest:false};
+  ui.notice="";ui.screen="kpop-quiz";render();
+}
+function finishKpop(){
+  var q=ui.kpop;
+  S.kpopPlays=(Number(S.kpopPlays)||0)+1;
+  var prev=S.kpopBest[q.mode];
+  if(!prev||q.score>prev.score){
+    S.kpopBest[q.mode]={score:q.score,total:q.list.length};
+    q.newBest=!!prev;
+  }
+  save();ui.screen="kpop-result";render();
 }
 
 function viewProgress(){
@@ -2398,6 +2598,23 @@ document.addEventListener("click",function(e){
     else if(act==="go-subjects"){ui.screen="subjects";render();}
     else if(act==="go-progress"){ui.screen="progress";render();}
     else if(act==="go-mesada"){ui.mesadaNotice="";ui.screen="mesada";render();}
+    else if(act==="go-kpop"){ui.notice="";ui.screen="kpop";render();}
+    else if(act==="start-kpop"){startKpop(el.getAttribute("data-mode")==="geral"?"geral":"skz");}
+    else if(act==="pick-kpop"){
+      var kq=ui.kpop;
+      if(kq&&kq.picked===null){
+        kq.picked=el.getAttribute("data-opt");
+        if(kq.picked===kq.list[kq.idx].correctOpt)kq.score++;
+        render();
+      }
+    }
+    else if(act==="next-kpop"){
+      var kq2=ui.kpop;
+      if(!kq2){ui.screen="kpop";render();}
+      else if(kq2.idx+1<kq2.list.length){kq2.idx++;kq2.picked=null;render();}
+      else finishKpop();
+    }
+    else if(act==="quit-kpop"){ui.kpop=null;ui.screen="kpop";render();}
     else if(act==="start-review"){
       var queue=groupByBaseText(dueCards().map(function(c){
         var q=questionByText(c.qText);
@@ -2635,6 +2852,13 @@ document.addEventListener("change",function(e){
       if(!merged.familyGoal||typeof merged.familyGoal.title!=="string"||
          !(Number(merged.familyGoal.targetCents)>0))merged.familyGoal=null;
       merged.remoteProgress=sanitizeSnapshot(merged.remoteProgress);
+      if(!merged.kpopBest||typeof merged.kpopBest!=="object")merged.kpopBest={skz:null,geral:null};
+      ["skz","geral"].forEach(function(k){
+        var b=merged.kpopBest[k];
+        merged.kpopBest[k]=(b&&Number(b.total)>0&&Number(b.score)>=0)
+          ?{score:Number(b.score),total:Number(b.total)}:null;
+      });
+      merged.kpopPlays=Math.max(0,Number(merged.kpopPlays)||0);
       if(typeof merged.appLink!=="string")merged.appLink=d.appLink;
       if(!/^[0-9a-f]{32,128}$/.test(merged.daySecret||""))merged.daySecret="";
       merged.activated=!!merged.activated||(!!merged.daySecret&&!merged.pinHash);
