@@ -1,0 +1,20 @@
+{
+  "background_color": "#020617",
+  "description": "Missão diária de estudos para o 6º ano do CPMERJ. Funciona offline; progresso salvo no aparelho.",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "lang": "pt-BR",
+  "name": "App da Luly — Preparatório CPMERJ",
+  "orientation": "portrait",
+  "scope": "./",
+  "short_name": "App da Luly",
+  "start_url": "./index.html",
+  "theme_color": "#020617"
+}
